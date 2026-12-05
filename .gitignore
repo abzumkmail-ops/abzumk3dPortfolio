@@ -1,0 +1,11 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.netlify/
+# Pack files are private. They go to the storage bucket, never into git.
+private-packs/
+*.rbxm
+*.rbxl
+*.rbxmx
+*.rbxlx
