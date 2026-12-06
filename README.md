@@ -12,7 +12,8 @@ Static site + Cloudflare Pages Functions. Visitors sign in with Roblox, buy a pa
    ├── lib/roblox.mjs ──► apis.roblox.com  OAuth 2.0 (PKCE) + userinfo
    │                     └► /cloud/v2/users/{id}/inventory-items?filter=gamePassIds=...
    ├── lib/session.mjs ─► D1 database (binding DB), tokens AES-256-GCM encrypted
-   ├── functions/api/download.js ─► R2 bucket (binding PACKS), streamed as an attachment
+   ├── functions/api/download.js ─► KV namespace (binding FILES) or R2 (binding PACKS), streamed
+   ├── functions/api/admin/files.js ◄─ owner upload page /admin/ (ADMIN_PASSWORD)
    └── lib/notify.mjs ──► optional Discord webhook / Resend email on new purchases
 
  config/packs.json ──(scripts/build-pages.mjs)──► public/**/*.html + lib/packs.generated.mjs
@@ -45,6 +46,7 @@ A paid pack is owned when the user owns its gamepass **or** the bundle gamepass.
 | `POST /api/refresh` | Checks ownership now. 1 request / 3 s / user. Needs `X-Rovoxel: 1`. |
 | `GET /api/download?pack=slug[&mode=json]` | Verifies ownership, logs, 10 downloads / hour / user, streams the file. |
 | `GET /api/prices` | Live gamepass prices (needs `ROBLOX_API_KEY`), cached 10 min. |
+| `GET/PUT /api/admin/files` | Owner upload page backend. Needs `Authorization: Bearer <ADMIN_PASSWORD>`; 10 wrong tries per hour lock the IP. |
 | `/api/dev/*` | Mock sign-in and ownership toggles. Only with `DEV_MOCK_ROBLOX=true` on localhost. |
 
 ## Editing content
@@ -71,7 +73,7 @@ Open http://localhost:8788. With `DEV_MOCK_ROBLOX=true`, "Sign in with Roblox" s
 npx wrangler@4 r2 object put rovoxel-packs/fish-pack.rbxm --local --file=./fish-pack.rbxm
 ```
 
-and start with `npx wrangler@4 pages dev public --d1 DB --r2 PACKS=rovoxel-packs --port 8788`.
+and start with `npx wrangler@4 pages dev public --d1 DB --r2 PACKS=rovoxel-packs --port 8788`. For KV instead: `npx wrangler@4 pages dev public --d1 DB --kv FILES --port 8788`, then upload on http://localhost:8788/admin/ (set `ADMIN_PASSWORD` in `.dev.vars`).
 
 ## Tests
 

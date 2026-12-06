@@ -11,6 +11,9 @@ SESSION_SECRET=
 # 64 hex characters: openssl rand -hex 32
 TOKEN_ENC_KEY=
 
+# Password for the owner upload page /admin/ (at least 12 characters).
+ADMIN_PASSWORD=
+
 # true (default): the free Fish Pack needs Roblox sign-in.
 FREE_PACK_REQUIRES_LOGIN=true
 

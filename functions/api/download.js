@@ -3,7 +3,7 @@
 // 1. Checks the session and re-verifies ownership on the server (cache younger
 //    than 60 s allowed). Any error means NO download.
 // 2. Logs the download and applies the 10-per-hour limit.
-// 3. Streams the file from the private R2 bucket (binding PACKS) as an
+// 3. Streams the file from private storage (KV binding FILES or R2 binding PACKS) as an
 //    attachment. With mode=json it instead returns { url } pointing to a
 //    one-minute signed ticket, so the page can show friendly errors first.
 import { handler, json, clientIp } from "../../lib/http.mjs";
@@ -13,21 +13,21 @@ import { ensureOwnership, describeError } from "../../lib/ownership.mjs";
 import { hit } from "../../lib/ratelimit.mjs";
 import { store, STORES } from "../../lib/store.mjs";
 import { sign, verify } from "../../lib/crypto.mjs";
-import { binding, freePackRequiresLogin, mockMode, ConfigError } from "../../lib/env.mjs";
+import { freePackRequiresLogin, mockMode, ConfigError } from "../../lib/env.mjs";
+import { getFile } from "../../lib/files.mjs";
 
 const LIMIT = { limit: 10, windowMs: 60 * 60 * 1000 };
 
 async function streamFile(pack) {
-  const bucket = binding("PACKS");
-  if (!bucket) {
+  const obj = await getFile(pack.file.key);
+  if (obj === undefined) {
     if (mockMode()) {
       return new Response(`Mock download for ${pack.slug}\n`, {
         headers: { "Content-Type": "text/plain", "Content-Disposition": `attachment; filename="mock-${pack.slug}.txt"`, "Cache-Control": "no-store" },
       });
     }
-    throw new ConfigError("R2 bucket binding PACKS is missing");
+    throw new ConfigError("No file storage bound (add a KV binding FILES or an R2 binding PACKS)");
   }
-  const obj = await bucket.get(pack.file.key);
   if (!obj) {
     console.error(JSON.stringify({ level: "error", event: "file_missing", slug: pack.slug, key: pack.file.key }));
     return json({ error: "file_missing", message: "This pack's file is not available yet. Please open a ticket in our Discord." }, 404);
@@ -37,7 +37,7 @@ async function streamFile(pack) {
     headers: {
       "Content-Type": "application/octet-stream",
       "Content-Disposition": `attachment; filename="${name}"`,
-      "Content-Length": String(obj.size),
+      ...(obj.size ? { "Content-Length": String(obj.size) } : {}),
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
     },

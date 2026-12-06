@@ -21,6 +21,7 @@ const me = (await import("../functions/api/me.js")).onRequestGet;
 const refresh = (await import("../functions/api/refresh.js")).onRequestPost;
 const download = (await import("../functions/api/download.js")).onRequestGet;
 const dev = (await import("../functions/api/dev/[[path]].js")).onRequest;
+const adminFiles = await import("../functions/api/admin/files.js");
 const { safeReturnPath } = await import("../lib/http.mjs");
 const { ownershipFromPasses } = await import("../lib/config.mjs");
 
@@ -117,9 +118,10 @@ function store(res) {
     else jar.set(k, v);
   }
 }
+let extraEnv = {};
 async function call(fn, path, { method = "GET", headers = {}, body } = {}) {
   const req = new Request(SITE + path, { method, headers: { cookie: cookieHeader(), "cf-connecting-ip": "1.2.3.4", ...headers }, body });
-  const res = await fn({ request: req, env: { ...process.env, PACKS } });
+  const res = await fn({ request: req, env: { ...process.env, PACKS, ...extraEnv } });
   store(res);
   return res;
 }
@@ -401,4 +403,63 @@ test("display names are stored as plain text (escaped by the page)", async () =>
   const m = await (await call(me, "/api/me")).json();
   assert.equal(m.user.displayName, "<img src=x onerror=alert(1)>");
   assert.equal(m.user.avatarUrl, "https://tr.rbxcdn.com/abc/150/150/AvatarHeadshot/Png");
+});
+
+/* ---------------- KV storage + owner upload page ---------------- */
+function fakeKV() {
+  const m = new Map();
+  return {
+    m,
+    async put(key, bytes, opts) { m.set(key, { bytes: new Uint8Array(bytes), metadata: opts?.metadata }); },
+    async getWithMetadata(key) {
+      const v = m.get(key);
+      return v ? { value: new Blob([v.bytes]).stream(), metadata: v.metadata } : { value: null, metadata: null };
+    },
+    async list() { return { keys: [...m].map(([name, v]) => ({ name, metadata: v.metadata })), list_complete: true }; },
+  };
+}
+
+test("owner upload page: password required, brute force locked, upload goes to KV and is downloadable", async () => {
+  const kv = fakeKV();
+  extraEnv = { FILES: kv, ADMIN_PASSWORD: "correct-horse-battery" };
+  try {
+    // No password -> 401, wrong password -> 401
+    let r = await call(adminFiles.onRequestGet, "/api/admin/files");
+    assert.equal(r.status, 401);
+    r = await call(adminFiles.onRequestGet, "/api/admin/files", { headers: { authorization: "Bearer nope" } });
+    assert.equal(r.status, 401);
+    // Upload with the right password
+    const auth = { authorization: "Bearer correct-horse-battery" };
+    r = await call(adminFiles.onRequestPut, "/api/admin/files?pack=dino-pack", { method: "PUT", headers: auth, body: new Uint8Array([1, 2, 3, 4]) });
+    assert.equal(r.status, 200);
+    assert.equal(kv.m.get("dino-pack.rbxm").bytes.length, 4);
+    r = await call(adminFiles.onRequestPut, "/api/admin/files?pack=../../x", { method: "PUT", headers: auth, body: new Uint8Array([1]) });
+    assert.equal(r.status, 400);
+    r = await call(adminFiles.onRequestGet, "/api/admin/files", { headers: auth });
+    const list = await r.json();
+    assert.equal(list.storage, "kv");
+    assert.equal(list.packs.find((p) => p.slug === "dino-pack").file.size, 4);
+    assert.equal(list.packs.find((p) => p.slug === "car-pack").file, null);
+
+    // A bundle owner downloads the uploaded file from KV
+    fake.owned.add(BUNDLE);
+    await signIn();
+    const d = await call(download, "/api/download?pack=dino-pack");
+    assert.equal(d.status, 200);
+    assert.deepEqual([...new Uint8Array(await d.arrayBuffer())], [1, 2, 3, 4]);
+    // Not uploaded yet -> friendly 404, never another file
+    assert.equal((await call(download, "/api/download?pack=car-pack")).status, 404);
+
+    // 10 wrong passwords lock the IP, even for the right password afterwards
+    for (let i = 0; i < 10; i++) await call(adminFiles.onRequestGet, "/api/admin/files", { headers: { authorization: "Bearer wrong" + i, "cf-connecting-ip": "9.9.9.9" } });
+    r = await call(adminFiles.onRequestGet, "/api/admin/files", { headers: { ...auth, "cf-connecting-ip": "9.9.9.9" } });
+    assert.equal(r.status, 429);
+  } finally {
+    extraEnv = {};
+  }
+});
+
+test("upload routes do not exist without ADMIN_PASSWORD", async () => {
+  const r = await call(adminFiles.onRequestGet, "/api/admin/files", { headers: { authorization: "Bearer x" } });
+  assert.equal(r.status, 404);
 });
