@@ -1,14 +1,13 @@
 // POST /api/refresh  (requires header X-Rovoxel: 1)
 // Re-checks ownership right now using the stored refresh token, so buyers never
 // need to sign in again after purchasing. Rate limited to 1 request / 3 s / user.
-import { handler, json, checkCsrf } from "../lib/http.mjs";
-import { getSession, publicView } from "../lib/session.mjs";
-import { ensureOwnership, describeError } from "../lib/ownership.mjs";
-import { hit } from "../lib/ratelimit.mjs";
-import { freePackRequiresLogin, mockMode } from "../lib/env.mjs";
+import { handler, json, checkCsrf } from "../../lib/http.mjs";
+import { getSession, publicView } from "../../lib/session.mjs";
+import { ensureOwnership, describeError } from "../../lib/ownership.mjs";
+import { hit } from "../../lib/ratelimit.mjs";
+import { freePackRequiresLogin, mockMode } from "../../lib/env.mjs";
 
-export default handler(async (req) => {
-  if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405, { Allow: "POST" });
+export const onRequestPost = handler(async (req) => {
   if (!checkCsrf(req)) return json({ error: "csrf" }, 403);
   const settings = { freePackRequiresLogin: freePackRequiresLogin(), mock: mockMode() };
   const record = await getSession(req);
@@ -27,4 +26,3 @@ export default handler(async (req) => {
   }
 });
 
-export const config = { path: "/api/refresh" };

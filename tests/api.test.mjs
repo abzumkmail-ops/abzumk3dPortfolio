@@ -4,31 +4,37 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 process.env.NODE_ENV = "test";
-process.env.SITE_URL = "https://rovoxel.netlify.app";
+process.env.SITE_URL = "https://rovoxel.pages.dev";
 process.env.ROBLOX_CLIENT_ID = "1234567890";
 process.env.ROBLOX_CLIENT_SECRET = "RBX-test-secret";
-process.env.ROBLOX_REDIRECT_URI = "https://rovoxel.netlify.app/api/auth/callback";
+process.env.ROBLOX_REDIRECT_URI = "https://rovoxel.pages.dev/api/auth/callback";
 process.env.SESSION_SECRET = "x".repeat(48);
 process.env.TOKEN_ENC_KEY = "a".repeat(64);
-process.env.STORAGE_ENDPOINT = "https://acc.r2.cloudflarestorage.com";
-process.env.STORAGE_BUCKET = "rovoxel-packs";
-process.env.STORAGE_ACCESS_KEY_ID = "AKIDTEST";
-process.env.STORAGE_SECRET_ACCESS_KEY = "secrettest";
 process.env.RESEND_API_KEY = "re_test";
 process.env.NOTIFY_EMAIL_TO = "owner@example.com";
 delete process.env.DEV_MOCK_ROBLOX;
 
-const login = (await import("../netlify/functions/auth-login.mjs")).default;
-const callback = (await import("../netlify/functions/auth-callback.mjs")).default;
-const logout = (await import("../netlify/functions/auth-logout.mjs")).default;
-const me = (await import("../netlify/functions/me.mjs")).default;
-const refresh = (await import("../netlify/functions/refresh.mjs")).default;
-const download = (await import("../netlify/functions/download.mjs")).default;
-const dev = (await import("../netlify/functions/dev.mjs")).default;
-const { safeReturnPath } = await import("../netlify/lib/http.mjs");
-const { ownershipFromPasses } = await import("../netlify/lib/config.mjs");
+const login = (await import("../functions/api/auth/login.js")).onRequestGet;
+const callback = (await import("../functions/api/auth/callback.js")).onRequestGet;
+const logout = (await import("../functions/api/auth/logout.js")).onRequestPost;
+const me = (await import("../functions/api/me.js")).onRequestGet;
+const refresh = (await import("../functions/api/refresh.js")).onRequestPost;
+const download = (await import("../functions/api/download.js")).onRequestGet;
+const dev = (await import("../functions/api/dev/[[path]].js")).onRequest;
+const { safeReturnPath } = await import("../lib/http.mjs");
+const { ownershipFromPasses } = await import("../lib/config.mjs");
 
-const SITE = "https://rovoxel.netlify.app";
+// Fake R2 bucket binding.
+const FILES = { "car-pack.rbxm": "CAR", "fish-pack.rbxm": "FISH", "dino-pack.rbxm": "DINO", "stud-animals-pack.rbxm": "A", "e-scooter-pack.rbxm": "E", "scp-pack.rbxm": "S", "biome-models.rbxm": "B", "fish-plus.rbxm": "F" };
+const PACKS = {
+  async get(key) {
+    if (!(key in FILES)) return null;
+    const body = new TextEncoder().encode(FILES[key]);
+    return { body, size: body.length };
+  },
+};
+
+const SITE = "https://rovoxel.pages.dev";
 const CAR = "2109565228";
 const BUNDLE = "2109499359";
 
@@ -112,8 +118,8 @@ function store(res) {
   }
 }
 async function call(fn, path, { method = "GET", headers = {}, body } = {}) {
-  const req = new Request(SITE + path, { method, headers: { cookie: cookieHeader(), ...headers }, body });
-  const res = await fn(req, { ip: "1.2.3.4" });
+  const req = new Request(SITE + path, { method, headers: { cookie: cookieHeader(), "cf-connecting-ip": "1.2.3.4", ...headers }, body });
+  const res = await fn({ request: req, env: { ...process.env, PACKS } });
   store(res);
   return res;
 }
@@ -204,7 +210,8 @@ test("full flow: sign in, locked, buy, refresh unlocks, download, sign out", asy
 
   // Free pack works for a signed-in user.
   d = await call(download, "/api/download?pack=fish-pack");
-  assert.equal(d.status, 302);
+  assert.equal(d.status, 200);
+  assert.equal(await d.text(), "FISH");
 
   // Refresh needs the CSRF header.
   let rf = await call(refresh, "/api/refresh", { method: "POST" });
@@ -226,15 +233,20 @@ test("full flow: sign in, locked, buy, refresh unlocks, download, sign out", asy
   assert.match(fake.emails[0].text, /NEW PURCHASE: Car Pack \(8,999 R\$ \+ tax, buyer paid 12,856 R\$\)/);
 
   d = await call(download, "/api/download?pack=car-pack");
-  assert.equal(d.status, 302);
-  const loc = new URL(d.headers.get("location"));
-  assert.equal(loc.host, "acc.r2.cloudflarestorage.com");
-  assert.equal(loc.searchParams.get("X-Amz-Expires"), "60");
-  assert.match(loc.searchParams.get("response-content-disposition"), /^attachment; filename="rovoxel-car-pack\.rbxm"$/);
+  assert.equal(d.status, 200);
+  assert.equal(d.headers.get("content-disposition"), 'attachment; filename="rovoxel-car-pack.rbxm"');
+  assert.equal(await d.text(), "CAR");
 
   d = await call(download, "/api/download?pack=car-pack&mode=json");
   assert.equal(d.status, 200);
-  assert.ok((await d.json()).url.startsWith("https://acc.r2.cloudflarestorage.com/"));
+  const ticketUrl = (await d.json()).url;
+  assert.match(ticketUrl, /^\/api\/download\?pack=car-pack&ticket=/);
+  d = await call(download, ticketUrl);
+  assert.equal(d.status, 200);
+  assert.equal(await d.text(), "CAR");
+  // A ticket cannot be reused for another pack.
+  d = await call(download, ticketUrl.replace("pack=car-pack", "pack=dino-pack"));
+  assert.equal(d.status, 403);
 
   d = await call(download, "/api/download?pack=dino-pack");
   assert.equal(d.status, 403);
@@ -262,14 +274,15 @@ test("bundle owner can download every paid pack", async () => {
   await signIn();
   for (const s of ["stud-animals-pack", "car-pack", "e-scooter-pack", "scp-pack", "dino-pack", "biome-models", "fish-plus"]) {
     const d = await call(download, `/api/download?pack=${s}`);
-    assert.equal(d.status, 302, s);
+    assert.equal(d.status, 200, s);
   }
   // 8th download within the hour is still fine (fish-pack), 11th is blocked.
   let d = await call(download, "/api/download?pack=fish-pack");
-  assert.equal(d.status, 302);
+  assert.equal(d.status, 200);
   d = await call(download, "/api/download?pack=fish-pack");
   d = await call(download, "/api/download?pack=fish-pack");
-  assert.equal(d.status, 302);
+  assert.equal(d.status, 200);
+  assert.equal(await d.text(), "FISH");
   d = await call(download, "/api/download?pack=fish-pack");
   assert.equal(d.status, 429);
   // Existing owner at first sign-in: one email, labelled as existing owner.
@@ -324,7 +337,7 @@ test("private inventory without permission -> needs_inventory", async () => {
   const d = await call(download, "/api/download?pack=car-pack");
   assert.equal(d.status, 403);
   // Free pack still works.
-  assert.equal((await call(download, "/api/download?pack=fish-pack")).status, 302);
+  assert.equal((await call(download, "/api/download?pack=fish-pack")).status, 200);
 });
 
 test("Roblox outage never grants a paid download", async () => {
@@ -361,7 +374,7 @@ test("anonymous downloads: paid 401, free 401 by default, free ok when FREE_PACK
   assert.equal((await call(download, "/api/download?pack=../../etc")).status, 404);
   process.env.FREE_PACK_REQUIRES_LOGIN = "false";
   try {
-    assert.equal((await call(download, "/api/download?pack=fish-pack")).status, 302);
+    assert.equal((await call(download, "/api/download?pack=fish-pack")).status, 200);
     assert.equal((await call(download, "/api/download?pack=car-pack")).status, 401);
   } finally {
     delete process.env.FREE_PACK_REQUIRES_LOGIN;

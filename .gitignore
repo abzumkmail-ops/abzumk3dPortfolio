@@ -1,9 +1,10 @@
 node_modules/
 .env
 .env.*
-!.env.example
-.netlify/
-# Pack files are private. They go to the storage bucket, never into git.
+.dev.vars
+!.dev.vars.example
+.wrangler/
+# Pack files are private. They go to the R2 bucket, never into git.
 private-packs/
 *.rbxm
 *.rbxl

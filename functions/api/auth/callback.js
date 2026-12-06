@@ -1,12 +1,12 @@
 // GET /api/auth/callback?code=...&state=...
 // Validates state + PKCE cookie, exchanges the code, loads the user, runs the
 // first ownership check, creates the session and returns the user to their page.
-import { handler, redirect, parseCookies, clearCookie, withFlag } from "../lib/http.mjs";
-import { verify, safeEqual } from "../lib/crypto.mjs";
-import { exchangeCode, getUserInfo, checkIdToken, INVENTORY_SCOPE } from "../lib/roblox.mjs";
-import { createSession, getSession, destroySession } from "../lib/session.mjs";
-import { ensureOwnership } from "../lib/ownership.mjs";
-import { mockMode } from "../lib/env.mjs";
+import { handler, redirect, parseCookies, clearCookie, withFlag } from "../../../lib/http.mjs";
+import { verify, safeEqual } from "../../../lib/crypto.mjs";
+import { exchangeCode, getUserInfo, checkIdToken, INVENTORY_SCOPE } from "../../../lib/roblox.mjs";
+import { createSession, getSession, destroySession } from "../../../lib/session.mjs";
+import { ensureOwnership } from "../../../lib/ownership.mjs";
+import { mockMode } from "../../../lib/env.mjs";
 
 const OAUTH_COOKIE = "rvx_oauth";
 
@@ -14,11 +14,11 @@ function log(event, extra = {}) {
   console.log(JSON.stringify({ level: "info", event, ...extra }));
 }
 
-export default handler(async (req) => {
+export const onRequestGet = handler(async (req) => {
   if (mockMode()) return redirect("/api/dev/login");
   const url = new URL(req.url);
   const clear = clearCookie(OAUTH_COOKIE, "/api/auth");
-  const flow = verify(parseCookies(req)[OAUTH_COOKIE], "oauth");
+  const flow = await verify(parseCookies(req)[OAUTH_COOKIE], "oauth");
   const ret = flow?.ret || "/";
 
   // User pressed cancel on the Roblox consent screen, or Roblox returned an error.
@@ -74,4 +74,3 @@ export default handler(async (req) => {
   return redirect(withFlag(ret, "auth", flag), [clear, setCookie]);
 });
 
-export const config = { path: "/api/auth/callback" };

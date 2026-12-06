@@ -4,7 +4,7 @@
     "priceNoteHelp": "Prices are shown before Roblox tax. Roblox adds its fee at checkout, so the gamepass shows a higher Robux price.",
     "brand": "rovoxel",
     "logo": "ROVOXEL",
-    "url": "https://rovoxel.netlify.app",
+    "url": "https://rovoxel.pages.dev",
     "discord": "https://discord.gg/9r2auN64yE",
     "x": "https://x.com/abzum3d",
     "universeId": "9963325769",
@@ -28,7 +28,7 @@
       "description": "35+ SCPs in the same stud style as every other pack. Built for horror games, containment sites and roleplay servers.",
       "bullets": ["35+ SCP models", "Stud style, same look as the rest of the shop", "Made for horror, containment and roleplay games"],
       "related": ["car-pack", "e-scooter-pack", "stud-animals-pack"],
-      "file": { "key": "scp-pack", "downloadName": "rovoxel-scp-pack.rbxm" }
+      "file": { "key": "scp-pack.rbxm", "downloadName": "rovoxel-scp-pack.rbxm" }
     },
     {
       "slug": "car-pack",
@@ -47,7 +47,7 @@
       "description": "30 stud-style cars with a driving system included at no extra cost. Add the cars to your game and drive.",
       "bullets": ["30 stud-style cars", "Driving system included", "Easy to recolor and edit"],
       "related": ["scp-pack", "e-scooter-pack", "stud-animals-pack"],
-      "file": { "key": "car-pack", "downloadName": "rovoxel-car-pack.rbxm" }
+      "file": { "key": "car-pack.rbxm", "downloadName": "rovoxel-car-pack.rbxm" }
     },
     {
       "slug": "e-scooter-pack",
@@ -66,7 +66,7 @@
       "description": "A pack of 20 e-scooters for your Roblox game, ready to ride.",
       "bullets": ["20 e-scooter models", "Stud style", "Ready to drop into your game"],
       "related": ["scp-pack", "car-pack", "stud-animals-pack"],
-      "file": { "key": "e-scooter-pack", "downloadName": "rovoxel-e-scooter-pack.rbxm" }
+      "file": { "key": "e-scooter-pack.rbxm", "downloadName": "rovoxel-e-scooter-pack.rbxm" }
     },
     {
       "slug": "stud-animals-pack",
@@ -85,7 +85,7 @@
       "description": "40 stud-style animals across six habitats: farm, forest, jungle, arctic, desert and house. Every animal is split into parts.",
       "bullets": ["40 animals", "Six habitats: farm, forest, jungle, arctic, desert, house", "Split into parts, ready to animate"],
       "related": ["scp-pack", "car-pack", "e-scooter-pack"],
-      "file": { "key": "stud-animals-pack", "downloadName": "rovoxel-stud-animals-pack.rbxm" }
+      "file": { "key": "stud-animals-pack.rbxm", "downloadName": "rovoxel-stud-animals-pack.rbxm" }
     },
     {
       "slug": "dino-pack",
@@ -104,7 +104,7 @@
       "description": "27 dinos: T-Rex, raptor, triceratops and more, with flying and swimming dinos, babies, eggs and a volcano. Every dino is split into separate parts.",
       "bullets": ["27 dinos", "Flying and swimming dinos, babies and eggs", "Every dino split into parts"],
       "related": ["scp-pack", "car-pack", "e-scooter-pack"],
-      "file": { "key": "dino-pack", "downloadName": "rovoxel-dino-pack.rbxm" }
+      "file": { "key": "dino-pack.rbxm", "downloadName": "rovoxel-dino-pack.rbxm" }
     },
     {
       "slug": "biome-models",
@@ -123,7 +123,7 @@
       "description": "100 environment models across three biomes: trees, rocks, plants and props to build your map fast.",
       "bullets": ["100 environment models", "Three biomes", "Trees, rocks, plants and props"],
       "related": ["scp-pack", "car-pack", "e-scooter-pack"],
-      "file": { "key": "biome-models", "downloadName": "rovoxel-biome-models.rbxm" }
+      "file": { "key": "biome-models.rbxm", "downloadName": "rovoxel-biome-models.rbxm" }
     },
     {
       "slug": "fish-plus",
@@ -142,7 +142,7 @@
       "description": "45 fish from common to legendary. The full upgrade of the free Fish Pack, with every fish split into parts.",
       "bullets": ["45 fish, common to legendary", "Full upgrade of the free Fish Pack", "Every fish split into parts"],
       "related": ["scp-pack", "car-pack", "e-scooter-pack"],
-      "file": { "key": "fish-plus", "downloadName": "rovoxel-fish-plus.rbxm" }
+      "file": { "key": "fish-plus.rbxm", "downloadName": "rovoxel-fish-plus.rbxm" }
     },
     {
       "slug": "fish-pack",
@@ -161,7 +161,7 @@
       "description": "20 fish: sharks, orca, axolotl, blobfish and more. Free for everyone. Sign in with Roblox and download it right away.",
       "bullets": ["20 fish", "Free, no purchase needed", "Try the style before you buy anything"],
       "related": ["scp-pack", "car-pack", "e-scooter-pack"],
-      "file": { "key": "fish-pack", "downloadName": "rovoxel-fish-pack.rbxm" }
+      "file": { "key": "fish-pack.rbxm", "downloadName": "rovoxel-fish-pack.rbxm" }
     },
     {
       "slug": "bundle",

@@ -1,0 +1,27 @@
+# Local development with Wrangler: copy to .dev.vars (never commit .dev.vars).
+# On Cloudflare, set the same names under Pages project > Settings > Variables and Secrets.
+
+SITE_URL=http://localhost:8788
+ROBLOX_CLIENT_ID=
+ROBLOX_CLIENT_SECRET=
+ROBLOX_REDIRECT_URI=http://localhost:8788/api/auth/callback
+
+# At least 32 random characters: openssl rand -base64 48
+SESSION_SECRET=
+# 64 hex characters: openssl rand -hex 32
+TOKEN_ENC_KEY=
+
+# true (default): the free Fish Pack needs Roblox sign-in.
+FREE_PACK_REQUIRES_LOGIN=true
+
+# Test the whole site without Roblox. Only works with a localhost SITE_URL.
+# Never set this on Cloudflare.
+DEV_MOCK_ROBLOX=true
+
+# Optional: sale messages in a Discord channel (channel settings > Integrations > Webhooks).
+DISCORD_WEBHOOK_URL=
+# Optional: sale emails via Resend.
+RESEND_API_KEY=
+NOTIFY_EMAIL_TO=
+# Optional: live gamepass prices (Open Cloud API key with game-pass:read).
+ROBLOX_API_KEY=

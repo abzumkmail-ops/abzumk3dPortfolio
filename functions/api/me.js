@@ -1,12 +1,12 @@
 // GET /api/me -> { signedIn, user, owned, checkedAt, status, settings }
-import { handler, json } from "../lib/http.mjs";
-import { getSession, publicView } from "../lib/session.mjs";
-import { ensureOwnership, describeError } from "../lib/ownership.mjs";
-import { freePackRequiresLogin, mockMode } from "../lib/env.mjs";
+import { handler, json } from "../../lib/http.mjs";
+import { getSession, publicView } from "../../lib/session.mjs";
+import { ensureOwnership, describeError } from "../../lib/ownership.mjs";
+import { freePackRequiresLogin, mockMode } from "../../lib/env.mjs";
 
 const STALE_MS = 10 * 60 * 1000;
 
-export default handler(async (req) => {
+export const onRequestGet = handler(async (req) => {
   const settings = { freePackRequiresLogin: freePackRequiresLogin(), mock: mockMode() };
   const record = await getSession(req);
   if (!record) return json({ signedIn: false, settings });
@@ -25,4 +25,3 @@ export default handler(async (req) => {
   return json({ ...publicView(record), settings, error });
 });
 
-export const config = { path: "/api/me" };

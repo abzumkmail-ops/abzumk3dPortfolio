@@ -1,82 +1,77 @@
 # rovoxel shop
 
-Static site + Netlify Functions. Visitors sign in with Roblox, buy a pack's gamepass on Roblox, come back and download. Ownership is always checked on the server.
+Static site + Cloudflare Pages Functions. Visitors sign in with Roblox, buy a pack's gamepass on Roblox, come back and download. Ownership is always checked on the server.
 
 ## Architecture
 
 ```
- browser (plain HTML/CSS + assets/app.js)
+ browser (plain HTML/CSS + public/assets/app.js)
    │  GET /api/me, POST /api/refresh, GET /api/download ...
    ▼
- Netlify Functions (netlify/functions/*.mjs, Node 22, ES modules)
+ Cloudflare Pages Functions (functions/api/**, shared code in lib/)
    ├── lib/roblox.mjs ──► apis.roblox.com  OAuth 2.0 (PKCE) + userinfo
    │                     └► /cloud/v2/users/{id}/inventory-items?filter=gamePassIds=...
-   ├── lib/session.mjs ─► Netlify Blobs "rvx-sessions" (tokens AES-256-GCM encrypted)
-   ├── lib/storage.mjs ─► Cloudflare R2 (private) ─► 60 s presigned download URL
-   └── lib/notify.mjs ──► Resend email / Discord webhook on new purchases
+   ├── lib/session.mjs ─► D1 database (binding DB), tokens AES-256-GCM encrypted
+   ├── functions/api/download.js ─► R2 bucket (binding PACKS), streamed as an attachment
+   └── lib/notify.mjs ──► optional Discord webhook / Resend email on new purchases
 
- config/packs.json  ──(scripts/build-pages.mjs)──►  public/**/*.html
-                                                 └► netlify/lib/packs.generated.mjs
+ config/packs.json ──(scripts/build-pages.mjs)──► public/**/*.html + lib/packs.generated.mjs
 ```
+
+The D1 table is created automatically on first use. Files never leave the private bucket except through `/api/download` after the ownership check.
 
 ## Buy flow
 
 ```
 visitor ── "Sign in with Roblox" ── explainer ── /api/auth/login ── Roblox consent
    ◄── /api/auth/callback (state + PKCE checked, code exchanged, first ownership check)
-pack page: not owned ── "BUY ON ROBLOX (x R$)" opens the gamepass in a new tab
-   └─ page shows "Waiting for your purchase", POST /api/refresh every 5 s while visible
-      and on tab focus, for up to 10 min (server refreshes the Roblox token itself)
-owned ── green DOWNLOAD ── /api/download re-checks ownership (≤ 60 s cache)
-      ── 302 / {url} to a 60 s presigned R2 link (attachment)
+pack page: not owned ── "BUY ON ROBLOX (x R$ + tax)" opens the gamepass in a new tab
+   └─ "Waiting for your purchase": POST /api/refresh every 5 s while the tab is visible
+      and on focus, for up to 10 min (the server refreshes the Roblox token itself)
+owned ── green DOWNLOAD ── /api/download?mode=json re-checks ownership (≤ 60 s cache)
+      ── returns a 60 s signed link ── file streams from R2
 ```
 
-Rules: a paid pack is owned when the user owns its gamepass **or** the bundle gamepass. The Fish Pack is free (sign-in required unless `FREE_PACK_REQUIRES_LOGIN=false`).
+A paid pack is owned when the user owns its gamepass **or** the bundle gamepass. The Fish Pack is free (sign-in required unless `FREE_PACK_REQUIRES_LOGIN=false`). Prices on the site are shown before Roblox tax (`price`); `buyerPrice` is the gamepass price.
 
 ## API
 
 | Route | What it does |
 |---|---|
 | `GET /api/auth/login?return=/path` | Starts OAuth (PKCE S256, state, nonce). `&reauth=1` forces the consent screen. |
-| `GET /api/auth/callback` | Validates state, exchanges code, checks the ID token (iss, aud, exp, nonce), loads userinfo, first ownership check, creates the session. |
+| `GET /api/auth/callback` | Validates state, exchanges the code, checks the ID token, loads userinfo, creates the session. |
 | `POST /api/auth/logout` | Revokes the refresh token, deletes the session. Needs header `X-Rovoxel: 1`. |
 | `GET /api/me` | `{signedIn, user, owned, checkedAt, status, settings, error}` |
 | `POST /api/refresh` | Checks ownership now. 1 request / 3 s / user. Needs `X-Rovoxel: 1`. |
-| `GET /api/download?pack=slug[&mode=json]` | Verifies ownership, logs, 10 downloads / hour / user, redirects to the presigned URL. |
-| `GET /api/prices` | Live gamepass prices (needs `ROBLOX_API_KEY`), cached 10 min, falls back to config. |
+| `GET /api/download?pack=slug[&mode=json]` | Verifies ownership, logs, 10 downloads / hour / user, streams the file. |
+| `GET /api/prices` | Live gamepass prices (needs `ROBLOX_API_KEY`), cached 10 min. |
 | `/api/dev/*` | Mock sign-in and ownership toggles. Only with `DEV_MOCK_ROBLOX=true` on localhost. |
 
 ## Editing content
 
-Everything about packs (names, prices, gamepass ids, text, bullets, videos, file keys) is in `config/packs.json`. After editing it run:
+Everything about packs is in `config/packs.json`. Cloudflare runs `node scripts/build-pages.mjs` on every deploy, so pages and server always match. To preview locally:
 
 ```bash
 npm run build
 ```
 
-Netlify also runs this on every deploy, so the pages and the server can never disagree. Do not edit the generated HTML in `public/` by hand: change `config/packs.json` or `scripts/build-pages.mjs` (layout, home, how-to-buy, terms and privacy copy). `public/assets/style.css` and `public/assets/app.js` are normal files you can edit directly.
-
 ## Local development
 
 ```bash
-npm install
+cp .dev.vars.example .dev.vars
 ```
 
 ```bash
-npm install -g netlify-cli
+npm run build && npm run dev
 ```
+
+Open http://localhost:8788. With `DEV_MOCK_ROBLOX=true`, "Sign in with Roblox" shows a fake login and `/library/` has buttons to toggle ownership. To test real downloads locally, put a file in the local bucket:
 
 ```bash
-cp .env.example .env
+npx wrangler@4 r2 object put rovoxel-packs/fish-pack.rbxm --local --file=./fish-pack.rbxm
 ```
 
-Fill in `.env` (`SITE_URL=http://localhost:8888`, the localhost redirect URI, secrets), then:
-
-```bash
-netlify dev
-```
-
-**Mock mode** (no Roblox, no bucket needed): set `DEV_MOCK_ROBLOX=true` in `.env`. "Sign in with Roblox" then shows a fake login form, and `/library/` shows buttons to toggle gamepass ownership. Downloads return a small placeholder file if no bucket is configured. Mock mode refuses to run unless `SITE_URL` is localhost.
+and start with `npx wrangler@4 pages dev public --d1 DB --r2 PACKS=rovoxel-packs --port 8788`.
 
 ## Tests
 
@@ -84,13 +79,13 @@ netlify dev
 npm test
 ```
 
-Runs the real functions against a fake Roblox (state mismatch, PKCE, token rotation, 403 / 429 / outage handling, bundle rule, CSRF, rate limits, sign-out, mock-mode guard, notifications).
+Runs the real functions against a fake Roblox: state mismatch, PKCE, token rotation, 403 / 429 / outage handling, bundle rule, CSRF, rate limits, download tickets, sign-out, mock-mode guard.
 
 ## Logs
 
-- Functions log one JSON line per event (`login_ok`, `download`, `ownership_detected`, ...). Netlify: Logs > Functions.
-- Downloads are also stored in the Blobs store `rvx-downloads`, purchases in `rvx-purchases`:
+- Live logs: Cloudflare dashboard > your Pages project > the deployment > **Functions** > **Real-time logs**.
+- Downloads and purchases are also saved in the D1 database (table `kv`, stores `downloads` and `purchases`). See them in Cloudflare > D1 > `rovoxel-db` > **Console**:
 
-```bash
-netlify blobs:list rvx-downloads
+```sql
+SELECT key, value FROM kv WHERE store = 'downloads' ORDER BY updated_at DESC LIMIT 50;
 ```

@@ -2,16 +2,16 @@
 // (see lib/env.mjs mockMode()). Everywhere else these routes return 404.
 //   GET/POST /api/dev/login   fake "Sign in with Roblox"
 //   POST     /api/dev/toggle  { slug } flip ownership of that pack's gamepass
-//   GET      /api/dev/file    placeholder download when no bucket is configured
-import { handler, json, redirect, safeReturnPath, checkCsrf } from "../lib/http.mjs";
-import { mockMode } from "../lib/env.mjs";
-import { createSession, getSession, saveSession, publicView } from "../lib/session.mjs";
-import { getPack } from "../lib/config.mjs";
-import { ensureOwnership } from "../lib/ownership.mjs";
+//   GET      /api/dev/file    placeholder download when the PACKS bucket is not bound
+import { handler, json, redirect, safeReturnPath, checkCsrf } from "../../../lib/http.mjs";
+import { mockMode } from "../../../lib/env.mjs";
+import { createSession, getSession, saveSession, publicView } from "../../../lib/session.mjs";
+import { getPack } from "../../../lib/config.mjs";
+import { ensureOwnership } from "../../../lib/ownership.mjs";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-export default handler(async (req) => {
+export const onRequest = handler(async (req) => {
   if (!mockMode()) return json({ error: "not_found" }, 404);
   const url = new URL(req.url);
   const route = url.pathname.replace(/^\/api\/dev\//, "");
@@ -66,4 +66,3 @@ export default handler(async (req) => {
   return json({ error: "not_found" }, 404);
 });
 
-export const config = { path: "/api/dev/*" };
