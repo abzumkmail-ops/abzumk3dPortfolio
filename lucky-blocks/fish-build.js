@@ -237,7 +237,7 @@ export function buildFish(def) {
     if (p.kind === 'box') { for (let i = 0; i < 8; i++) bb.expandByPoint(v.set(i & 1 ? p.max[0] : p.min[0], i & 2 ? p.max[1] : p.min[1], i & 4 ? p.max[2] : p.min[2]).applyMatrix4(M)); }
     else { const a = p.rad / Math.SQRT2; for (const q of [[a, 0, a], [-a, 0, a], [-a, 0, -a], [a, 0, -a], [0, p.h, 0]]) bb.expandByPoint(v.fromArray(q).applyMatrix4(M)); }
   }
-  const dim = bb.getSize(new THREE.Vector3()), k = def.size / Math.max(dim.x, dim.y, dim.z);
+  const dim = bb.getSize(new THREE.Vector3()), k = def.scale ?? def.size / Math.max(dim.x, dim.y, dim.z); // def.scale: fixed scale, size then = result
   const off = def.keep ? new THREE.Vector3() : new THREE.Vector3(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k);
   const N = new THREE.Matrix4().makeTranslation(off.x, off.y, off.z).multiply(new THREE.Matrix4().makeScale(k, k, k));
 

@@ -1,6 +1,6 @@
 // 5 Lucky Blocks in the Stud style. Nose / front = +Z, Y up.
-// Every block shares the same 7-tile cube (1.155 m design, 1.28 m with frame after scaling, k ~ 1.07)
-// so they match in game; `size` is the longest side including toppers.
+export const PACK = { title: 'Lucky Blocks', slug: 'lucky_blocks' };
+// Every block shares the same 7-tile cube, scaled with a fixed `scale` so all frames are 1.28 m.
 
 const S = 1.155;          // cube: 7 tiles
 const BAR = .18, OUT = .02; // edge frame: section, how far it stands proud of the cube
@@ -18,6 +18,7 @@ const FACES = {
   '-y': { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1] },
 };
 const C = S / 2; // cube centre height
+const K = 1.3 / (S + DEPTH); // fixed scale: every block (cube + "?" relief) is exactly 1.3 m wide, toppers add height
 
 // put a flat box on a face: (U, V) face coords, du x dv size, raise = how far its outer face sits above the cube face
 function onFace(T, name, key, f, Uc, Vc, du, dv, depth, raise) {
@@ -55,17 +56,17 @@ function sparkles(T, key, f, n = 4) {
 
 export const DEFS = [
   {
-    id: 1, slug: 'lucky_block_classic', name: 'Classic Lucky Block', group: 'Classic', size: 1.28, merge: true,
+    id: 1, slug: 'lucky_block_classic', name: 'Classic Lucky Block', group: 'Classic', scale: K, merge: true,
     pal: { body: '#ffcb1f', trim: '#e9790f', flatMark: '#ffffff' },
     build(T) { luckyBlock(T); },
   },
   {
-    id: 2, slug: 'lucky_block_rainbow', name: 'Rainbow Lucky Block', group: 'Rainbow', size: 1.28, merge: true,
+    id: 2, slug: 'lucky_block_rainbow', name: 'Rainbow Lucky Block', group: 'Rainbow', scale: K, merge: true,
     pal: { body: '#ffd426', red: '#ff3b4a', orange: '#ff8a1f', yellow: '#ffd426', green: '#5fd65a', blue: '#3fa9ff', indigo: '#5b6bff', violet: '#b07bff', trim: '#ffffff', flatMark: '#ffffff' },
     build(T) { luckyBlock(T, { slabs: ['violet', 'indigo', 'blue', 'green', 'yellow', 'orange', 'red'] }); },
   },
   {
-    id: 3, slug: 'lucky_block_galaxy', name: 'Galaxy Lucky Block', group: 'Cosmic', size: 1.78, merge: true,
+    id: 3, slug: 'lucky_block_galaxy', name: 'Galaxy Lucky Block', group: 'Cosmic', scale: K, merge: true,
     pal: { body: '#2b2370', trim: '#7a4dff', glowMark: '#7ff6ff', glowStar: '#fff2a6', gem: '#5fe3ff', gemTop: '#bdf7ff' },
     view: { yaw: .8, pitch: .26 },
     build(T) {
@@ -82,7 +83,7 @@ export const DEFS = [
     },
   },
   {
-    id: 4, slug: 'lucky_block_evil', name: 'Evil Lucky Block', group: 'Evil', size: 1.71, merge: true,
+    id: 4, slug: 'lucky_block_evil', name: 'Evil Lucky Block', group: 'Evil', scale: K, merge: true,
     pal: { body: '#2a1420', trim: '#c81e2a', glowMark: '#ff3b2f', horn: '#3b1a2b', glowTip: '#ff3b2f', spike: '#c81e2a' },
     view: { yaw: .85, pitch: .2 },
     build(T) {
@@ -103,7 +104,7 @@ export const DEFS = [
     },
   },
   {
-    id: 5, slug: 'lucky_block_golden', name: 'Golden Lucky Block', group: 'Golden', size: 1.69, merge: true,
+    id: 5, slug: 'lucky_block_golden', name: 'Golden Lucky Block', group: 'Golden', scale: K, merge: true,
     pal: { body: '#ffd23d', trim: '#ffe27a', flatMark: '#d98200', crown: '#ffb81f', gemR: '#ff3b5c', gemB: '#3fa9ff', gemG: '#4fe06a' },
     build(T) {
       luckyBlock(T, { faces: ['+z', '-z', '+x', '-x', '-y'] });

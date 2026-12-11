@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildFish, textureReady } from './fish-build.js';
 import { makeIconRenderer } from './icons.js';
 import { exportPack, saveBlob } from './export.js';
-import { DEFS } from './lucky-data.js';
+import { DEFS, PACK } from './models.js';
 
 const CHIPS = ['#3fa9ff', '#ff8a1f', '#b07bff', '#2fd8c8', '#7ee05a', '#ff6b3d', '#ffb02a'];
 const groups = [...new Set(DEFS.map((d) => d.group))], chip = (g) => CHIPS[groups.indexOf(g) % CHIPS.length];
@@ -41,10 +41,11 @@ function select(i) {
   if (current) { scene.remove(current.root); current.root.traverse((o) => o.isMesh && (o.geometry.dispose(), o.material.dispose())); }
   current = buildFish(def); scene.add(current.root); applyWire();
   const d = current.dims, h = d.y;
-  controls.target.set(0, h / 2, 0); cam.position.set(Math.sin(1.05) * 3.6 * def.size, h * .5 + 1.2 * def.size, Math.cos(1.05) * 3.6 * def.size); controls.update();
+  const L = Math.max(d.x, d.y, d.z);
+  controls.target.set(0, h / 2, 0); cam.position.set(Math.sin(1.05) * 3.6 * L, h * .5 + 1.2 * L, Math.cos(1.05) * 3.6 * L); controls.update();
   $('#info').innerHTML = `<h2>${def.name}</h2><span class="chip" style="background:${chip(def.group)}">${def.group}</span>
     <table style="margin-top:8px">
-    <tr><td>Size</td><td>${d.x.toFixed(2)} × ${d.y.toFixed(2)} × ${d.z.toFixed(2)} m (longest ${def.size} m)</td></tr>
+    <tr><td>Size</td><td>${d.x.toFixed(2)} × ${d.y.toFixed(2)} × ${d.z.toFixed(2)} m (longest ${Math.max(d.x, d.y, d.z).toFixed(2)} m)</td></tr>
     <tr><td>Triangles</td><td>${current.tris}</td></tr>
     <tr><td>Parts</td><td>${current.parts} (${current.culled} faces culled)</td></tr>
     <tr><td>Meshes</td><td>${current.mats.length} · ${current.mats.join(', ')}</td></tr></table>`;
@@ -74,8 +75,8 @@ const allLabel = () => `Download all ${DEFS.length} · FBX + icons`;
 dlAll.onclick = async () => {
   dlAll.disabled = dlOne.disabled = true;
   try {
-    const zip = await exportPack(DEFS, (i, n, d) => (dlAll.textContent = `Packing ${i + 1} / ${n} · ${d.name}…`), `lucky_blocks_pack_${DEFS.length}`);
-    saveBlob(zip, `lucky_blocks_pack_${DEFS.length}.zip`);
+    const zip = await exportPack(DEFS, (i, n, d) => (dlAll.textContent = `Packing ${i + 1} / ${n} · ${d.name}…`), `${PACK.slug}_pack_${DEFS.length}`);
+    saveBlob(zip, `${PACK.slug}_pack_${DEFS.length}.zip`);
   } catch (e) { console.error(e); alert('Export failed: ' + e.message); }
   dlAll.textContent = allLabel(); dlAll.disabled = dlOne.disabled = false;
 };
@@ -88,10 +89,12 @@ dlOne.onclick = async () => {
 
 (async () => {
   await textureReady();
+  document.title = `${PACK.title} · Stud Style Pack`; $('#title').textContent = PACK.title;
+  $('#sub').textContent = `Stud style pack · ${DEFS.length} models · FBX + icons`;
   dlAll.textContent = allLabel();
   $('#list').innerHTML = DEFS.map((d) => `<li><img alt=""><div><div class="nm">${d.name}</div><span class="chip" style="background:${chip(d.group)}">${d.group}</span></div></li>`).join('');
   document.querySelectorAll('#list li').forEach((li, i) => (li.onclick = () => select(i)));
   resize(); select(0);
   for (let i = 0; i < DEFS.length; i++) { const [a] = await iconsFor(DEFS[i]); document.querySelectorAll('#list img')[i].src = a; }
-  window.__ready = true;
+  window.__ready = true; // used by scripts/check.mjs
 })();
