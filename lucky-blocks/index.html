@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lucky Blocks · Stud Style Pack</title>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.184.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.184.0/examples/jsm/"
+} }
+</script>
+<style>
+  :root { --bg: #151a2c; --panel: #1d2340; --line: #2c3460; --ink: #eef2ff; --mute: #98a3cf; --accent: #ffcb1f; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #app { display: grid; grid-template-columns: 280px 1fr; height: 100%; }
+  aside { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  header { padding: 16px 16px 10px; }
+  h1 { font-size: 17px; margin: 0 0 2px; }
+  header p { margin: 0; color: var(--mute); font-size: 12px; }
+  #list { list-style: none; margin: 0; padding: 6px 8px; overflow: auto; flex: 1; }
+  #list li { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; cursor: pointer; }
+  #list li:hover { background: #262d52; }
+  #list li.sel { background: #2f3866; outline: 2px solid var(--accent); }
+  #list img { width: 44px; height: 44px; border-radius: 8px; background: #141933; object-fit: contain; }
+  #list .nm { font-weight: 600; }
+  .chip { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 99px; color: #111; font-weight: 600; margin-top: 2px; }
+  .btns { padding: 12px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 10px 12px; cursor: pointer; font-weight: 700; }
+  #dlAll { background: var(--accent); color: #2a1a00; font-size: 15px; padding: 14px 12px; }
+  #dlOne { background: #36407a; color: var(--ink); }
+  button:disabled { opacity: .6; cursor: progress; }
+  main { position: relative; min-width: 0; }
+  #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #info { position: absolute; left: 16px; top: 14px; background: rgba(21,26,44,.82); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 230px; }
+  #info h2 { margin: 0 0 6px; font-size: 18px; }
+  #info table { border-collapse: collapse; font-size: 13px; }
+  #info td { padding: 1px 10px 1px 0; } #info td:first-child { color: var(--mute); }
+  #icons { position: absolute; right: 16px; top: 14px; display: flex; gap: 8px; }
+  #icons figure { margin: 0; text-align: center; font-size: 11px; color: var(--mute); }
+  #icons img { width: 110px; height: 110px; display: block; background: repeating-conic-gradient(#232a4c 0 25%, #1b2142 0 50%) 0 0/16px 16px; border-radius: 10px; border: 1px solid var(--line); }
+  #hint { position: absolute; left: 16px; bottom: 12px; color: var(--mute); font-size: 12px; }
+  #hint label { margin-left: 12px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside>
+    <header><h1>Lucky Blocks</h1><p>Stud style pack · 5 models · FBX + icons</p></header>
+    <ul id="list"></ul>
+    <div class="btns">
+      <button id="dlAll">Download all</button>
+      <button id="dlOne">Download this model</button>
+    </div>
+  </aside>
+  <main>
+    <canvas id="view"></canvas>
+    <div id="info"></div>
+    <div id="icons"></div>
+    <div id="hint">Drag to orbit · scroll to zoom · ↑ ↓ to switch model
+      <label><input type="checkbox" id="spin" checked> spin</label>
+      <label><input type="checkbox" id="wire"> wireframe</label></div>
+  </main>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
