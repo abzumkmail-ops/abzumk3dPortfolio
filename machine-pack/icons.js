@@ -15,7 +15,7 @@ export function makeIconRenderer() {
 
   return {
     async render(root, def, out = 512) {
-      const views = [{ yaw: 1.05, pitch: .22, ...(def.view || {}) }, { yaw: Math.PI / 2, pitch: .04 }];
+      const views = [{ yaw: 1.05, pitch: .22, ...(def.view || {}) }, { yaw: Math.PI / 2, pitch: .04, ...(def.view2 || {}) }];
       const parent = root.parent; scene.add(root);
       const res = [];
       for (const v of views) {

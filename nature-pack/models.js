@@ -335,12 +335,12 @@ export const DEFS = [
   D(39, 'Wood', 'Log', { ...WOOD }, (T) => {
     log(T, null, 'log', LOGK, 2.0, .5, 0, .25, 0);
     T.b(null, 'branch_stub', 'bark', .16, .2, .16, .4, .55, .05);
-  }),
+  }, { view2: { yaw: .15, pitch: .15 } }),
   D(40, 'Wood', 'Mossy Log', { ...WOOD, moss: '#5fc24a', stem: '#fff4e0', cap: '#ff9a3a', gill: '#ffe0b0' }, (T) => {
     log(T, null, 'log', LOGK, 2.0, .5, 0, .25, 0);
     T.b(null, 'moss', 'moss', 1.2, .05, .32, -.2, .52, 0); T.b(null, 'moss', 'moss', .5, .2, .06, .3, .35, .26);
     toadstool(T, .55, .05, .2, { spot: null, y0: .45 });
-  }),
+  }, { view2: { yaw: .15, pitch: .15 } }),
   D(41, 'Wood', 'Tree Stump', { ...WOOD }, (T) => {
     T.b(null, 'stump', 'bark', .9, .66, .72, 0, .33, 0); T.b(null, 'stump', 'bark', .72, .66, .9, 0, .33, 0);
     for (const s of T.LR) { T.b(null, 'root', 'bark', .3, .2, .3, s * .55, .1, .1 * s); T.b(null, 'root', 'bark', .3, .16, .3, -.1 * s, .08, s * .55); }
