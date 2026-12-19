@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Osw;src:url(vendor/oswald700.woff2)}
+html,body{margin:0;background:#000;overflow:hidden}
+#wrap{position:relative;width:720px;height:1280px}
+canvas{display:block}
+#hud{position:absolute;left:56px;top:150px;font-family:Osw;line-height:1;text-shadow:0 3px 8px rgba(0,0,0,.45)}
+#l1{color:#fff;font-size:64px}
+#l2{color:#f7d33c;font-size:104px;margin-top:4px}
+#l3{color:#f7d33c;font-size:44px;margin-top:2px}
+#intro .a{color:#fff;font-size:78px}#intro .b{color:#f7d33c;font-size:78px;margin-top:6px}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head><body>
+<div id="wrap"><div id="hud"><div id="intro"><div class="a"></div><div class="b"></div></div>
+<div id="cnt"><div id="l1"></div><div id="l2"></div><div id="l3"></div></div></div></div>
+<script type="module">
+import * as THREE from 'three';
+
+// ---------------- config ----------------
+const PRESETS = {
+  lime:       {skin:'#3aa62a', skin2:'#5cc23c', flesh:'#c9ea8c', rind:'#f1f9dc', line:'#f6ffe9', sy:1.0},
+  orange:     {skin:'#f0851a', skin2:'#ffa23a', flesh:'#ffb243', rind:'#fff0d2', line:'#fff6e6', sy:1.0},
+  tomato:     {skin:'#d4231b', skin2:'#ee3b2c', flesh:'#f2553a', rind:'#ffb39c', line:'#ffe2d8', sy:0.88},
+  apple:      {skin:'#c21d2a', skin2:'#e0403a', flesh:'#fff1c9', rind:'#fff8e2', line:'#fff5ee', sy:0.92},
+  watermelon: {skin:'#2a7a2e', skin2:'#5aa83a', flesh:'#ff4a5a', rind:'#f3ffe6', line:'#f7ffef', sy:0.95, stripes:true},
+  onion:      {skin:'#b5652e', skin2:'#d89050', flesh:'#f6ecf2', rind:'#fffafc', line:'#fff7f0', sy:0.9},
+  blueberry:  {skin:'#2f3e8c', skin2:'#4a5cb0', flesh:'#a7c46a', rind:'#e6f0c6', line:'#eef1ff', sy:0.9},
+};
+const qs = new URLSearchParams(location.search);
+const ITEM = Object.assign({}, PRESETS[qs.get('item')||'lime'] || PRESETS.lime);
+for (const k of ['skin','skin2','flesh','rind','line']) if (qs.get(k)) ITEM[k]='#'+qs.get(k);
+const INTRO_A = qs.get('introA') || '3x more cuts', INTRO_B = qs.get('introB') || 'every round';
+const W=720,H=1280, R=1;
+const ROUNDS = [ // N = cuts per axis (3N cuts per round)
+  {N:1,  cs:0.15, ce:0.9,  sp:0.9,  spread:1.7, pileH:0.55, seg:14, dur:0.9},
+  {N:3,  cs:2.8,  ce:4.3,  sp:4.3,  spread:1.55,pileH:0.8,  seg:7,  dur:0.9},
+  {N:9,  cs:6.0,  ce:8.0,  sp:8.0,  spread:1.45,pileH:0.95, seg:3,  dur:1.0},
+  {N:27, cs:10.0, ce:12.2, sp:12.2, spread:1.4, pileH:0.95, inst:27, dur:1.1},
+  {N:81, cs:14.0, ce:18.5, sp:18.5, spread:1.65,pileH:0.7,  inst:42, dur:1.6},
+];
+const END = 22.4;
+window.DURATION = END;
+
+// ---------------- helpers ----------------
+let seed=7; const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const ease=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;
+const planes=N=>Array.from({length:N},(_,i)=>-R+2*R*(i+1)/(N+1));
+const bounds=(pl,d)=>[-R,...pl.slice(0,d),R];
+function countPieces(N,dx,dz,dy){ // cells of partial grid intersecting sphere
+  const pl=planes(N), bx=bounds(pl,dx), bz=bounds(pl,dz), by=bounds(pl,dy);
+  let n=0;
+  for(let i=0;i<bx.length-1;i++){const cx=clamp(0,bx[i],bx[i+1]);
+    for(let j=0;j<bz.length-1;j++){const cz=clamp(0,bz[j],bz[j+1]);
+      const d=cx*cx+cz*cz; if(d>=R*R) continue; const h=Math.sqrt(R*R-d);
+      for(let k=0;k<by.length-1;k++) if(by[k+1]>-h && by[k]<h) n++;}}
+  return n;
+}
+function cutState(r,t){ // returns {k,dx,dz,dy,p,axis,pos}
+  const tot=3*r.N; const u=clamp((t-r.cs)/(r.ce-r.cs),0,1);
+  const f=Math.pow(u,1.25)*tot; const j=Math.min(Math.floor(f),tot-1); const p=u>=1?1:f-Math.floor(f);
+  const k=Math.min(tot, j+(p>0.5?1:0));
+  const ax=a=>clamp(k-a*r.N,0,r.N);
+  const axis=j<r.N?0:j<2*r.N?1:2; const pos=planes(r.N)[j%r.N];
+  return {k,dx:ax(0),dz:ax(1),dy:ax(2),p,axis,pos,j};
+}
+
+// ---------------- renderer / scene ----------------
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(W,H); renderer.setPixelRatio(1);
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
+document.getElementById('wrap').prepend(renderer.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color('#2c7350');
+scene.fog=new THREE.Fog('#b98f63',16,40);
+const cam=new THREE.PerspectiveCamera(36,W/H,0.1,60);
+
+scene.add(new THREE.HemisphereLight('#fff6e8','#6b4a2a',1.1));
+const sun=new THREE.DirectionalLight('#fff2dc',2.4); sun.position.set(-3,7,4); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-4,right:4,top:4,bottom:-4,near:1,far:20});
+sun.shadow.radius=4; sun.shadow.bias=-0.0006; scene.add(sun);
+
+function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;}
+// table
+const table=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.MeshStandardMaterial({color:'#c79e72',roughness:.85}));
+table.rotation.x=-Math.PI/2; table.position.y=-0.18; table.receiveShadow=true; scene.add(table);
+// green backdrop
+const wall=new THREE.Mesh(new THREE.PlaneGeometry(40,14),new THREE.MeshStandardMaterial({color:'#45a274',roughness:1,
+    map:canvasTex(512,64,(g,w,h)=>{for(let x=0;x<w;x++){const v=Math.sin(x*.09)*14+Math.sin(x*.023)*20;g.fillStyle=`rgb(${120+v},${200+v},${160+v})`;g.fillRect(x,0,1,h);}})}));
+wall.position.set(0,6.8,-6); wall.lookAt(0,6.8,10); scene.add(wall);
+// end-grain board
+const boardTop=canvasTex(1024,1024,(g,w,h)=>{const n=16,s=w/n;for(let y=0;y<n;y++)for(let x=0;x<n+1;x++){
+  const off=(y%2)*s/2, l=26+rnd()*16; g.fillStyle=`hsl(20,${48+rnd()*10}%,${l}%)`;g.fillRect(x*s-off,y*s,s-2,s-2);
+  g.strokeStyle='rgba(60,25,10,.18)';for(let r2=4;r2<s;r2+=6){g.beginPath();g.arc(x*s-off+rnd()*s,y*s+rnd()*s,r2,0,6.3);g.stroke();}}});
+const board=new THREE.Mesh(new THREE.CylinderGeometry(2.7,2.7,0.18,128),[
+  new THREE.MeshStandardMaterial({color:'#7a3a1a',roughness:.7}),
+  new THREE.MeshStandardMaterial({map:boardTop,roughness:.75}),
+  new THREE.MeshStandardMaterial({color:'#6a3216'})]);
+board.position.y=-0.09; board.receiveShadow=true; board.castShadow=true; scene.add(board);
+
+// ---------------- whole item with cut-line shader ----------------
+const skinTex=canvasTex(1024,512,(g,w,h)=>{g.fillStyle=ITEM.skin;g.fillRect(0,0,w,h);
+  if(ITEM.stripes){g.fillStyle=ITEM.skin2;for(let x=0;x<w;x+=64){g.beginPath();for(let y=0;y<=h;y+=8)g.lineTo(x+Math.sin(y*.05+x)*10,y);for(let y=h;y>=0;y-=8)g.lineTo(x+26+Math.sin(y*.05+x)*10,y);g.fill();}}
+  for(let i=0;i<9000;i++){g.fillStyle=rnd()<.5?'rgba(0,0,0,.10)':'rgba(255,255,255,.10)';g.beginPath();g.arc(rnd()*w,rnd()*h,1+rnd()*2.2,0,6.3);g.fill();}
+  g.fillStyle=ITEM.skin2;g.globalAlpha=.25;for(let i=0;i<40;i++){g.beginPath();g.ellipse(rnd()*w,rnd()*h,40+rnd()*80,20+rnd()*40,0,0,6.3);g.fill();}});
+const U={uN:{value:1},uD:{value:new THREE.Vector3()},uLine:{value:new THREE.Color(ITEM.line)}};
+const wholeMat=new THREE.MeshStandardMaterial({map:skinTex,roughness:.42,bumpMap:skinTex,bumpScale:1.5});
+wholeMat.onBeforeCompile=s=>{Object.assign(s.uniforms,U);
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vOP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvOP=position;');
+  s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+varying vec3 vOP; uniform float uN; uniform vec3 uD; uniform vec3 uLine;
+float ln(float p,float d){ if(d<0.5) return 0.; float t=(p+1.)*.5*(uN+1.); float r=floor(t+.5); float i=r-1.;
+ float w=fwidth(t)*0.9+0.006*(uN+1.)*0.5; return (i>=0.&&i<d)?1.-smoothstep(w*.4,w,abs(t-r)):0.; }`)
+  .replace('#include <map_fragment>',`#include <map_fragment>
+ float L=max(ln(vOP.x,uD.x),max(ln(vOP.z,uD.y),ln(vOP.y,uD.z)));
+ diffuseColor.rgb=mix(diffuseColor.rgb,uLine,L*(uN>40.?.55:.95));`);};
+const whole=new THREE.Mesh(new THREE.SphereGeometry(R,160,120),wholeMat);
+whole.castShadow=true; const itemG=new THREE.Group(); itemG.scale.y=ITEM.sy; itemG.position.y=R*ITEM.sy; itemG.add(whole); scene.add(itemG);
+
+// ---------------- knife ----------------
+const knife=new THREE.Group();
+const blade=new THREE.Mesh(new THREE.BoxGeometry(2.6,0.55,0.025),new THREE.MeshStandardMaterial({color:'#d9dee2',metalness:.35,roughness:.25}));
+blade.position.x=-0.2; const handle=new THREE.Mesh(new THREE.BoxGeometry(1.1,0.22,0.09),new THREE.MeshStandardMaterial({color:'#5a2a14',roughness:.5}));
+handle.position.set(1.6,0.12,0); knife.add(blade,handle); knife.traverse(o=>o.castShadow=true); scene.add(knife);
+
+// ---------------- pieces per round ----------------
+const cFlesh=new THREE.Color(ITEM.flesh), cRind=new THREE.Color(ITEM.rind), cSkin=new THREE.Color(ITEM.skin);
+function pileTarget(r,c,half){ const s=r.spread; const rr=Math.min(1,Math.hypot(c.x,c.z));
+  const y=Math.max(half,(c.y+1)/2*r.pileH*2*R*(1-0.55*rr*rr)*ITEM.sy+half*0.5);
+  const jit=0.06; return new THREE.Vector3(c.x*s+(rnd()-.5)*jit,y,c.z*s+(rnd()-.5)*jit);}
+function buildRound(r){
+  const pl=planes(r.N), b=[-R,...pl,R]; const g=new THREE.Group(); g.visible=false; scene.add(g);
+  const items=[];
+  if(!r.inst){
+    const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.5});
+    for(let i=0;i<b.length-1;i++)for(let j=0;j<b.length-1;j++)for(let k=0;k<b.length-1;k++){
+      const x0=b[i],x1=b[i+1],y0=b[k],y1=b[k+1],z0=b[j],z1=b[j+1];
+      const cx=clamp(0,x0,x1),cy=clamp(0,y0,y1),cz=clamp(0,z0,z1); if(cx*cx+cy*cy+cz*cz>=R*R*0.995) continue;
+      const geo=new THREE.BoxGeometry(x1-x0,y1-y0,z1-z0,r.seg,r.seg,r.seg); const ctr=new THREE.Vector3((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);
+      const P=geo.attributes.position, col=new Float32Array(P.count*3); const v=new THREE.Vector3();
+      const ac=new THREE.Vector3(); let n=0;
+      for(let q=0;q<P.count;q++){v.fromBufferAttribute(P,q).add(ctr); let L=v.length(), c;
+        if(L>R){v.multiplyScalar(R/L);c=cSkin;} else c=L>R*0.9?cRind:cFlesh;
+        ac.add(v);n++; P.setXYZ(q,v.x,v.y,v.z); col.set([c.r,c.g,c.b],q*3);}
+      ac.divideScalar(n); geo.translate(-ac.x,-ac.y,-ac.z); geo.setAttribute('color',new THREE.BufferAttribute(col,3)); geo.computeVertexNormals();
+      const m=new THREE.Mesh(geo,mat); m.castShadow=m.receiveShadow=true; g.add(m);
+      const half=Math.min(x1-x0,y1-y0,z1-z0)*0.3;
+      items.push({obj:m,c:ac.clone(),t:pileTarget(r,ac,half),ax:new THREE.Vector3(rnd()-.5,rnd()-.5,rnd()-.5).normalize(),ang:(rnd()-.5)*2.4,d:(1-(ac.y+1)/2)*0.15+rnd()*0.12});
+    }
+  } else {
+    const n=r.inst, bb=[-R,...planes(n),R], s=2*R/(n+1); const list=[];
+    for(let i=0;i<n+1;i++)for(let j=0;j<n+1;j++)for(let k=0;k<n+1;k++){
+      const c=new THREE.Vector3((bb[i]+bb[i+1])/2,(bb[k]+bb[k+1])/2,(bb[j]+bb[j+1])/2); if(c.length()>R-s*0.3) continue; list.push(c);}
+    const im=new THREE.InstancedMesh(new THREE.BoxGeometry(s*.92,s*.92,s*.92),new THREE.MeshStandardMaterial({roughness:.5}),list.length);
+    im.castShadow=im.receiveShadow=true; const col=new THREE.Color();
+    list.forEach((c,q)=>{const L=c.length(); col.copy(L>R-s*1.2?(rnd()<.6?cSkin:cRind):cFlesh).offsetHSL(0,0,(rnd()-.5)*.06); im.setColorAt(q,col);
+      items.push({c,t:pileTarget(r,c,s*.46),ax:new THREE.Vector3(rnd()-.5,rnd()-.5,rnd()-.5).normalize(),ang:(rnd()-.5)*4,d:(1-(c.y+1)/2)*0.35+rnd()*0.2});});
+    g.add(im); r.im=im;
+  }
+  r.group=g; r.items=items; r.counts=[]; // precompute piece counts by k
+  for(let k=0;k<=3*r.N;k++){const a=x=>clamp(k-x*r.N,0,r.N); r.counts.push(countPieces(r.N,a(0),a(1),a(2)));}
+}
+ROUNDS.forEach(buildRound);
+
+// ---------------- events for audio ----------------
+const EV=[]; ROUNDS.forEach((r,ri)=>{ EV.push({t:r.cs-0.05,type:'whoosh'});
+  const tot=3*r.N; for(let j=0;j<tot;j++){const u=Math.pow((j+0.5)/tot,1/1.25); EV.push({t:r.cs+u*(r.ce-r.cs),type:'chop',rate:tot/(r.ce-r.cs),ri});}
+  EV.push({t:r.sp,type:'split',ri,n:r.counts[tot]}); });
+window.EVENTS=EV;
+
+// ---------------- frame ----------------
+const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),S=new THREE.Vector3(1,1,1),Pv=new THREE.Vector3(),C0=new THREE.Vector3(0,R*ITEM.sy,0);
+const $=id=>document.getElementById(id); const fmt=n=>n.toLocaleString('en-US');
+window.renderAt=function(t){
+  // which round
+  let ri=0; for(let i=0;i<ROUNDS.length;i++) if(t>=ROUNDS[i].cs-0.15) ri=i; if(t<ROUNDS[0].cs) ri=0;
+  const r=ROUNDS[ri]; const cs=cutState(r,t); const split=t>=r.sp;
+  ROUNDS.forEach((x,i)=>x.group.visible=(i===ri&&split)); itemG.visible=!split;
+  U.uN.value=r.N; U.uD.value.set(cs.dx,cs.dz,cs.dy);
+  // knife
+  const cutting=t>=r.cs&&t<r.ce&&!split; knife.visible=cutting;
+  if(cutting){ const p=cs.p, dip=Math.sin(p*Math.PI); knife.rotation.set(0,0,0);
+    if(cs.axis===0){knife.rotation.y=Math.PI/2; knife.position.set(cs.pos, R*ITEM.sy+R*1.45-dip*R*1.5, 0.25); knife.rotation.z=-0.12;}
+    else if(cs.axis===1){knife.position.set(-0.25, R*ITEM.sy+R*1.45-dip*R*1.5, cs.pos); knife.rotation.z=0.12;}
+    else {knife.rotation.x=Math.PI/2; knife.position.set(1.9-dip*1.9, R*ITEM.sy+cs.pos*ITEM.sy, 0.1);} }
+  // pieces
+  if(split){ const tt=t-r.sp;
+    r.items.forEach((it,q)=>{ const u=clamp((tt-it.d)/r.dur,0,1); const e=ease(u);
+      Pv.lerpVectors(it.c.clone().setY(it.c.y*ITEM.sy).add(C0),it.t,e);
+      if(u>0&&u<1) Pv.y+=Math.sin(u*Math.PI)*0.12*(1-u);
+      Q.setFromAxisAngle(it.ax,it.ang*e);
+      if(it.obj){it.obj.position.copy(Pv);it.obj.quaternion.copy(Q);it.obj.scale.set(1,ITEM.sy,1);}
+      else {M.compose(Pv,Q,S); r.im.setMatrixAt(q,M);} });
+    if(r.im) r.im.instanceMatrix.needsUpdate=true; }
+  // camera: slow orbit, push-in during cuts, gentle sway
+  const g=t/END; const az=-0.35+0.75*g+0.04*Math.sin(t*0.9);
+  const lr=clamp((t-r.cs)/(r.sp+1.2-r.cs),0,1); const dist=9.6-0.8*Math.sin(lr*Math.PI)-0.6*g;
+  const el=0.5+0.03*Math.sin(t*0.6);
+  cam.position.set(Math.sin(az)*Math.cos(el)*dist,0.9+Math.sin(el)*dist,Math.cos(az)*Math.cos(el)*dist);
+  cam.lookAt(0,0.35,0);
+  // HUD
+  const intro=t<ROUNDS[0].ce; $('intro').style.display=intro?'block':'none'; $('cnt').style.display=intro?'none':'block';
+  $('intro').children[0].textContent=INTRO_A; $('intro').children[1].textContent=INTRO_B;
+  $('l1').textContent=`${cs.k} cuts`; $('l2').textContent=fmt(r.counts[cs.k]); $('l3').textContent='pieces';
+  renderer.render(scene,cam);
+};
+document.fonts.load('80px Osw').then(()=>{window.renderAt(0);window.READY=true;});
+</script></body></html>
