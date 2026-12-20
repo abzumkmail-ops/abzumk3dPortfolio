@@ -1,0 +1,11 @@
+{
+  "name": "cut-short",
+  "private": true,
+  "type": "module",
+  "description": "Satisfying '3x more cuts every round' 3D shorts with real physics",
+  "scripts": {
+    "render-all": "node render-all.mjs --gpu",
+    "render-all-cpu": "node render-all.mjs"
+  },
+  "dependencies": { "playwright": "^1.49.0" }
+}

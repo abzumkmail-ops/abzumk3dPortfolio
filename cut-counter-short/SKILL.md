@@ -13,7 +13,8 @@ Requirements: Node 18+, the `playwright` npm package with Chromium, ffmpeg, Pyth
 ```bash
 node <skill>/scripts/render.mjs --item pizza --out out/pizza.mp4
 ```
-Built-in items: `lime orange tomato apple watermelon pizza cake donut`.
+Built-in items (25): food `lime orange tomato apple watermelon pizza cake donut lemon kiwi avocado strawberry peach bloodorange dragonfruit cheese burger sushi egg bread` and satisfying non-food `kineticsand soap candle crayon clayball`.
+Batch: `node <skill>/scripts/render-all.mjs [--gpu] [--jobs 2] [--items a,b | all]` renders the 20-item `LINEUP` into `scripts/out/`, skipping finished ones. Use `--gpu` on a machine with a graphics card (it's much faster; the log prints which renderer is in use).
 Options: `--introA "3x more cuts" --introB "every round"` (opening text), `--fps 60`, and color overrides `--bg1 ffc4b6 --bg2 ff7a86 --ink ffffff --ink2 fff0ee` (backdrop gradient center/edge and counter text, hex without `#`).
 
 Always look at stills first (about 1-3 min), then do the full render in the background:
@@ -32,6 +33,7 @@ Write a file that does `export default {...}` (import helpers from `./items.js`,
 - `inside(x,y,z,d) → [r,g,b]`: the color of the cut faces. `d` is the (negative) depth below the surface; use it for peel, rind or frosting layers, use y-bands for layers and angle for segments. This is what makes it look real, so model the real cross-section.
 - `line`: the color of the cut lines drawn on the skin before it falls apart.
 - `bg: [center, edge]` and `shadow`: the backdrop gradient and shadow tint. Pick a bold color that contrasts with the item (coral behind green, teal behind red and yellow, blue behind orange) and a dark shadow tint of the same hue. Optional `ink`/`ink2` set the text colors (default white).
+- `sound`: `juicy` (default; fruit and food: crunch + squelch, juicy plips), `sand` (kinetic sand, clay: soft shhk + pff crumbles), `hard` (soap, wax, crayon: waxy scrape + clicky ticks).
 - `mat`: `{rough, inRough, clearcoat, bump, bumpFreq, inBump}`: skin and inside roughness, gloss, and bump. Juicy things get a lower `inRough`; bread and cake higher. Clearcoat only shows on the skin.
 
 The `ITEMS` in `scripts/items.js` (lime citrus segments, watermelon rind and seeds, pizza layers and pepperoni, cake layers, donut glaze and sprinkles) are good examples to copy. If the user wants an item kept, add it to `ITEMS`.

@@ -5,6 +5,7 @@
 # A short room reverb glues it together. No music, so nothing covers the sound.
 import sys, json, wave, numpy as np
 ev = json.load(open(sys.argv[1])); SR = 48000; dur = ev['duration']
+SOUND = ev.get('sound', 'juicy')  # juicy (fruit/food) | sand (kinetic sand, clay) | hard (soap, wax, crayon)
 N = int(SR * (dur + 1.5)); L = np.zeros(N, np.float32); R = np.zeros(N, np.float32); rng = np.random.default_rng(11)
 
 def add(t, s, g=1.0, pan=0.0):
@@ -28,17 +29,31 @@ def chop(te, tc, rate, j, n, pan):
         p = rng.random() ** .8; i = int(p * D * SR); m = int(SR * rng.uniform(.0006, .0018))
         f = rng.uniform(2500, 7500); x = np.arange(m) / SR
         seg[i:i + m] += (np.sin(2 * np.pi * f * x) * .6 + rng.standard_normal(m) * .5)[:len(seg) - i] * np.exp(-x / .0005) * rng.uniform(.2, 1) * (1 - .5 * p)
-    sq = lp(rng.standard_normal(len(seg)), 18) * 4; env = np.sin(np.linspace(0, np.pi, len(seg))) ** 1.5
-    seg = seg * .55 + sq * env * .22
+    env = np.sin(np.linspace(0, np.pi, len(seg))) ** 1.5
+    if SOUND == 'sand':   # soft sandy "shhk": dense, quiet grains + low hiss
+        seg = seg * .15 + lp(rng.standard_normal(len(seg)), 5) * env * .55
+    elif SOUND == 'hard': # waxy scrape: band-limited friction noise
+        seg = seg * .3 + hp(lp(rng.standard_normal(len(seg)), 3)) * env * 1.1
+    else:                 # juicy: fibre snaps + squelch
+        seg = seg * .55 + lp(rng.standard_normal(len(seg)), 18) * 4 * env * .22
     add(te, seg, gain * .9, pan)
     # 2) contact: surface tock (wood/stone modes) + transient click + faint steel ring
     dec = .5 if fast else 1.0
     tock = modal([190, 430, 920, 1780], [.05 * dec, .035 * dec, .02 * dec, .012 * dec], [1, .55, .3, .16], .25, pitch)
     click = np.zeros_like(tock); m = int(SR * .0015); click[:m] = hp(rng.standard_normal(m)) * np.exp(-np.arange(m) / SR / .0003)
     ring = modal([3350, 5150, 7900], [.035 * dec, .022 * dec, .012 * dec], [.06, .04, .02], .25, pitch)
+    if SOUND == 'sand': tock, ring = lp(tock, 6) * .8, ring * .3
     add(tc, tock * .55 + click * .5 + ring, gain, pan * .6)
 
 def plip(size, dv):
+    if SOUND == 'sand':   # soft "pff" crumble
+        s = float(np.clip(size, .03, 1.2)); x = tt(.12)
+        out = lp(rng.standard_normal(len(x)), 12 if s > .2 else 5) * np.exp(-x / (.006 + .025 * s)) * 2 + np.sin(2 * np.pi * 90 * x) * np.exp(-x / .03) * .5 * s
+        return out * float(np.clip(.25 + .12 * dv, .2, 1.0)) * (.35 + .65 * min(s, 1) ** .5)
+    if SOUND == 'hard':   # clicky "tick/clack"
+        s = float(np.clip(size, .03, 1.2)); x = tt(.08); f = float(np.clip(380 / s ** .6, 600, 5200)) * rng.uniform(.9, 1.15)
+        out = np.sin(2 * np.pi * f * x) * np.exp(-x / (.004 + .012 * s)) + hp(rng.standard_normal(len(x))) * np.exp(-x / .0008) * .4
+        return out * float(np.clip(.25 + .12 * dv, .2, 1.0)) * (.35 + .65 * min(s, 1) ** .5)
     # a piece landing: pitch-dropping body + wet tick; big pieces also get a low thump
     s = float(np.clip(size, .03, 1.2)); f0 = float(np.clip(150 / s ** .8, 160, 4200)) * rng.uniform(.85, 1.2)
     x = tt(.16); f = f0 * (1 - .35 * np.minimum(x / .025, 1)); ph = 2 * np.pi * np.cumsum(f) / SR
