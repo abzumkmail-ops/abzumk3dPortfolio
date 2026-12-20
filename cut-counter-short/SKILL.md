@@ -1,6 +1,6 @@
 ---
 name: cut-counter-short
-description: Render a fast-paced, satisfying ~19 s vertical (720x1280) 3D YouTube Short / Reel / TikTok in the "3x more cuts every round" format. Any food or object (lime, pizza, watermelon, cake, donut, burger, cheese, soap, anything) sits on a round end-grain cutting board in front of a green wall. A knife cuts it in 5 quick rounds (3, 9, 27, 81, 243 cuts) with a live "X cuts / N pieces" counter. Each round the item falls apart into a real rigid-body physics pile, with ASMR chop sounds and an impact sound for every piece. Use this whenever the user wants a cutting / slicing / dicing video, a "how many pieces" or "cut it X times" short, a satisfying 3D food-cutting clip, or another of these videos with a new item, even if they don't name the skill.
+description: Render a fast-paced, satisfying ~19 s vertical (720x1280) 3D YouTube Short / Reel / TikTok in the "3x more cuts every round" format. Any food or object (lime, pizza, watermelon, cake, donut, burger, cheese, soap, anything) sits alone in the middle of a clean, colorful seamless backdrop (a bold gradient chosen to contrast with the item, soft shadows, no clutter). A knife cuts it in 5 quick rounds (3, 9, 27, 81, 243 cuts) with a live "X cuts / N pieces" counter. Each round the item falls apart into a real rigid-body physics pile, with ASMR chop sounds and an impact sound for every piece. Use this whenever the user wants a cutting / slicing / dicing video, a "how many pieces" or "cut it X times" short, a satisfying 3D food-cutting clip, or another of these videos with a new item, even if they don't name the skill.
 ---
 
 # Cut-counter Short
@@ -14,7 +14,7 @@ Requirements: Node 18+, the `playwright` npm package with Chromium, ffmpeg, Pyth
 node <skill>/scripts/render.mjs --item pizza --out out/pizza.mp4
 ```
 Built-in items: `lime orange tomato apple watermelon pizza cake donut`.
-Options: `--introA "3x more cuts" --introB "every round"` (opening text) and `--fps 60`.
+Options: `--introA "3x more cuts" --introB "every round"` (opening text), `--fps 60`, and color overrides `--bg1 ffc4b6 --bg2 ff7a86 --ink ffffff --ink2 fff0ee` (backdrop gradient center/edge and counter text, hex without `#`).
 
 Always look at stills first (about 1-3 min), then do the full render in the background:
 ```bash
@@ -31,6 +31,7 @@ Write a file that does `export default {...}` (import helpers from `./items.js`,
 - `skin(x,y,z) → [r,g,b]` (0-1, sRGB): the outside color at a surface point. Use `fbm`/`noise` for natural variation, but keep frequencies ≲ 15: color is stored per vertex, so finer detail turns to blotches. The shader adds fine bump detail on its own.
 - `inside(x,y,z,d) → [r,g,b]`: the color of the cut faces. `d` is the (negative) depth below the surface; use it for peel, rind or frosting layers, use y-bands for layers and angle for segments. This is what makes it look real, so model the real cross-section.
 - `line`: the color of the cut lines drawn on the skin before it falls apart.
+- `bg: [center, edge]` and `shadow`: the backdrop gradient and shadow tint. Pick a bold color that contrasts with the item (coral behind green, teal behind red and yellow, blue behind orange) and a dark shadow tint of the same hue. Optional `ink`/`ink2` set the text colors (default white).
 - `mat`: `{rough, inRough, clearcoat, bump, bumpFreq, inBump}`: skin and inside roughness, gloss, and bump. Juicy things get a lower `inRough`; bread and cake higher. Clearcoat only shows on the skin.
 
 The `ITEMS` in `scripts/items.js` (lime citrus segments, watermelon rind and seeds, pizza layers and pepperoni, cake layers, donut glaze and sprinkles) are good examples to copy. If the user wants an item kept, add it to `ITEMS`.
@@ -39,4 +40,5 @@ The `ITEMS` in `scripts/items.js` (lime citrus segments, watermelon rind and see
 - `scene.html`: `ROUNDS` sets the pace: `cs`/`ce` = cut start/end, `sp` = when it falls apart, `C` = cuts that round, `pop` = how hard pieces fall outward. `END` = video length. The knife stroke is in `renderAt` (fast chop, short hold, lift). Piece counts are exact: occupied cells of the cut grid, merged for partial cuts.
 - Pieces: rounds with ≤1400 pieces get real meshes (surface nets on shape ∩ cell box, `mesh.js`) with convex-hull colliders. Bigger rounds use instanced boxes, sampled down to at most 15k physics bodies; the counter still shows the true count. Each split starts with a short slow-motion burst (`simTarget`).
 - Physics: Rapier, stepped in order during the render, so it's deterministic. Gravity `G`, friction and restitution are in `buildSim`. If pieces fly off the board, lower `pop` or the `.2` outward factor.
-- Sound (`sfx.py`): crunchy chops (crunch + squelch + board thock), whooshes, a low drop at each split, and a click or thud for every physics impact recorded during the render (pitch depends on piece size, with a sandy wash for big swarms), over a soft pluck bed.
+- Look: the canvas is transparent over a CSS radial gradient, and an invisible `ShadowMaterial` floor catches only the soft VSM shadows, so the background stays seamless. The reflections are neutral (tinted slightly toward the backdrop), so the steel knife reads as steel.
+- Sound (`sfx.py`, stereo ASMR, no music): each cut has a granular fibre crunch while the blade passes through (from blade entry to contact; both times come from the knife stroke), then a crisp surface "tock" with a faint steel ring at contact. The pitch rises slightly as a round speeds up. Every physics landing becomes a juicy pitch-dropping "plip" (lower and heavier for big pieces), panned to where it landed; big swarms turn into sandy rain. A short room reverb and a gentle limiter finish it.

@@ -42,12 +42,13 @@ function citrus(x, y, z, d, o) {
   const s = fract(a / (2 * Math.PI) * o.seg + .31), m = Math.min(s, 1 - s) * 2 * Math.PI / o.seg * r;
   if (r < o.core || m < o.mem) return o.pithC;
   const v = noise(x * 9, y * 4, z * 9);
-  return mixC(o.fleshC, o.flesh2, smoothstep(.35, .75, v));
+  return mixC(o.fleshC, o.flesh2, .25 + .35 * smoothstep(.3, .8, v));
 }
 
 // ---------- items ----------
 export const ITEMS = {
   lime: {
+    bg: ['#ffc4b6', '#ff7a86'], shadow: '#6b1a2c',
     size: [1, .97, 1], line: '#f4ffe6', mat: { rough: .42, inRough: .42, clearcoat: .3, bump: 1.4, bumpFreq: 55, inBump: .3 },
     sdf: (x, y, z) => ellipsoid(x, y, z, 1, .97, 1),
     skin: (x, y, z) => { const c = mixC(C('#1f7a16'), C('#3f9f24'), fbm(x * 2, y * 2, z * 2)); return shade(c, .9 + .2 * noise(x * 12, y * 12, z * 12)); },
@@ -55,6 +56,7 @@ export const ITEMS = {
       peelC: C('#2f8f1e'), pithC: C('#e4efc2'), fleshC: C('#94c840'), flesh2: C('#b4dc62') }),
   },
   orange: {
+    bg: ['#b4dcff', '#4c95f0'], shadow: '#0f2d5c',
     size: [1.05, 1, 1.05], line: '#fff4e2', mat: { rough: .45, inRough: .42, clearcoat: .3, bump: 1.6, bumpFreq: 50, inBump: .3 },
     sdf: (x, y, z) => ellipsoid(x, y, z, 1.05, 1, 1.05),
     skin: (x, y, z) => { const c = mixC(C('#e9780f'), C('#ff9b2e'), fbm(x * 2, y * 2, z * 2)); return shade(c, .85 + .3 * noise(x * 40, y * 40, z * 40)); },
@@ -62,6 +64,7 @@ export const ITEMS = {
       peelC: C('#f08a1c'), pithC: C('#fff2d8'), fleshC: C('#f78a10'), flesh2: C('#ffaa30') }),
   },
   tomato: {
+    bg: ['#cdf3d4', '#4fc485'], shadow: '#0f4228',
     size: [1.05, .85, 1.05], line: '#ffe0d6', mat: { rough: .22, inRough: .15, clearcoat: .8, bump: .15, bumpFreq: 20, inBump: .5 },
     sdf: (x, y, z) => { const a = Math.atan2(z, x); return ellipsoid(x, y, z, 1.05 + .025 * Math.cos(5 * a), .85, 1.05 + .025 * Math.cos(5 * a)) + .12 * Math.exp(-len2(x, z) * 6) * smoothstep(0, .8, y); },
     skin: (x, y, z) => { const r = len2(x, z), a = Math.atan2(z, x);
@@ -73,6 +76,7 @@ export const ITEMS = {
       return noise(x * 22, y * 22, z * 22) > .78 ? C('#f6d27a') : mixC(C('#f2a052'), C('#f6c06a'), noise(x * 8, y * 8, z * 8)); },
   },
   apple: {
+    bg: ['#dff7c9', '#86cf63'], shadow: '#25450f',
     size: [1, .9, 1], line: '#fff7ea', mat: { rough: .3, inRough: .35, clearcoat: .6, bump: .1, bumpFreq: 20, inBump: .2 },
     sdf: (x, y, z) => { let d = ellipsoid(x, y, z, 1, .9, 1); d = smax(d, -sphere(x, y - .98, z, .3), .12); return smax(d, -sphere(x, y + 1.0, z, .22), .1); },
     skin: (x, y, z) => { const a = Math.atan2(z, x); const st = noise(a * 9, y * 1.5, 0);
@@ -82,6 +86,7 @@ export const ITEMS = {
       return mixC(C('#fbefc8'), C('#f4e2a6'), noise(x * 10, y * 10, z * 10)); },
   },
   watermelon: {
+    bg: ['#ffeaa6', '#ffbf3f'], shadow: '#6a4506',
     size: [1.5, 1.05, 1.05], line: '#f4ffe9', mat: { rough: .3, inRough: .25, clearcoat: .5, bump: .2, bumpFreq: 15, inBump: .8 },
     sdf: (x, y, z) => ellipsoid(x, y, z, 1.5, 1.05, 1.05),
     skin: (x, y, z) => { const a = Math.atan2(z, y); const s = fract(a / (2 * Math.PI) * 9 + .12 * fbm(x * 3, y * 3, z * 3));
@@ -91,6 +96,7 @@ export const ITEMS = {
       return mixC(C('#ee2f45'), C('#ff6170'), noise(x * 12, y * 12, z * 12)); },
   },
   pizza: {
+    bg: ['#b0efe6', '#36b9ab'], shadow: '#063f3a',
     size: [1.85, .17, 1.85], axes: ['x', 'z'], line: '#fff1d0', mat: { rough: .45, inRough: .7, clearcoat: .25, bump: .5, bumpFreq: 18, inBump: .5 },
     pep: Array.from({ length: 11 }, (_, i) => { const a = i * 2.4, r = i === 0 ? 0 : .45 + (i % 3) * .38; return [Math.cos(a) * r, Math.sin(a) * r]; }),
     sdf(x, y, z) { let d = smin(roundCyl(x, y + .06, z, 1.75, .08, .03), torus(x, y + .03, z, 1.68, .13), .06);
@@ -106,6 +112,7 @@ export const ITEMS = {
       return noise(x * 25, y * 25, z * 25) > .78 ? C('#e2c58e') : C('#f3e1b6'); },
   },
   cake: {
+    bg: ['#d1dcff', '#7b93ff'], shadow: '#1a2766',
     size: [1.3, .78, 1.3], line: '#fff8f8', mat: { rough: .55, inRough: .75, clearcoat: .1, bump: .25, bumpFreq: 10, inBump: .8 },
     sdf: (x, y, z) => roundCyl(x, y, z, 1.3, .78, .12),
     skin: (x, y, z) => { if (y > .7) { const h = hash3(Math.floor(x * 18), 7, Math.floor(z * 18)); if (h > .86) return [C('#ff4f8b'), C('#4fc3ff'), C('#ffd23f'), C('#7bd36b')][Math.floor(h * 100) % 4]; }
@@ -115,6 +122,7 @@ export const ITEMS = {
       return shade(choc ? C('#5b3020') : C('#f2d48c'), .88 + .2 * noise(x * 20, y * 20, z * 20)); },
   },
   donut: {
+    bg: ['#c9f2ff', '#45bde6'], shadow: '#083c55',
     size: [1.3, .46, 1.3], line: '#fff2f6', mat: { rough: .3, inRough: .8, clearcoat: .7, bump: .2, bumpFreq: 12, inBump: .8 },
     sdf: (x, y, z) => len2(len2(x, z) - .85, y / .92) - .44,
     skin: (x, y, z) => { const lim = -.02 + .1 * fbm(x * 4, 0, z * 4);

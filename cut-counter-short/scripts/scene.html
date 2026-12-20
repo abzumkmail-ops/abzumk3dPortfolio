@@ -3,13 +3,13 @@
 <style>
 @font-face{font-family:Osw;src:url(vendor/oswald700.woff2)}
 html,body{margin:0;background:#000;overflow:hidden}
-#wrap{position:relative;width:720px;height:1280px}
+#wrap{position:relative;width:720px;height:1280px;background:radial-gradient(120% 80% at 50% 55%,var(--bg1) 0%,var(--bg2) 100%)}
 canvas{display:block}
-#hud{position:absolute;left:56px;top:150px;font-family:Osw;line-height:1;text-shadow:0 3px 8px rgba(0,0,0,.45)}
-#l1{color:#fff;font-size:64px}
-#l2{color:#f7d33c;font-size:104px;margin-top:4px}
-#l3{color:#f7d33c;font-size:44px;margin-top:2px}
-#intro .a{color:#fff;font-size:78px}#intro .b{color:#f7d33c;font-size:78px;margin-top:6px}
+#hud{position:absolute;left:0;right:0;top:120px;text-align:center;font-family:Osw;line-height:1;text-shadow:0 4px 18px rgba(0,0,0,.16)}
+#l1{color:var(--ink2);font-size:46px;letter-spacing:1px}
+#l2{color:var(--ink);font-size:118px;margin-top:6px}
+#l3{color:var(--ink2);font-size:40px;margin-top:4px;letter-spacing:2px;text-transform:uppercase}
+#intro .a{color:var(--ink);font-size:76px}#intro .b{color:var(--ink2);font-size:58px;margin-top:10px}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head><body>
@@ -64,15 +64,18 @@ function cutState(r, t) {
 
 // ---------------- renderer / scene ----------------
 await RAPIER.init();
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+const BG1 = qs.get('bg1') ? '#' + qs.get('bg1') : (ITEM.bg || ['#ffc4b6'])[0], BG2 = qs.get('bg2') ? '#' + qs.get('bg2') : (ITEM.bg || ['', '#ff7a86'])[1];
+const wrapS = document.getElementById('wrap').style; wrapS.setProperty('--bg1', BG1); wrapS.setProperty('--bg2', BG2);
+wrapS.setProperty('--ink', qs.get('ink') ? '#' + qs.get('ink') : (ITEM.ink || '#ffffff')); wrapS.setProperty('--ink2', qs.get('ink2') ? '#' + qs.get('ink2') : (ITEM.ink2 || 'rgba(255,255,255,.82)'));
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); renderer.setClearColor(0x000000, 0);
 renderer.setSize(W, H); renderer.setPixelRatio(1);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .95;
 document.getElementById('wrap').prepend(renderer.domElement);
-const scene = new THREE.Scene(); scene.background = new THREE.Color('#2c7350');
-scene.fog = new THREE.Fog('#b98f63', 16, 40);
+const scene = new THREE.Scene(); 
+
 { const es = new THREE.Scene(), eg = new THREE.SphereGeometry(10, 48, 24), col = [];
-  const top = new THREE.Color('#fff1dc'), mid = new THREE.Color('#b08a62'), bot = new THREE.Color('#3a2616'), tmp = new THREE.Color();
+  const top = new THREE.Color('#ffffff'), mid = new THREE.Color('#c9c9cc').lerp(new THREE.Color(BG2), .35), bot = new THREE.Color('#4a4a50'), tmp = new THREE.Color();
   for (let i = 0; i < eg.attributes.position.count; i++) { const y = eg.attributes.position.getY(i) / 10;
     tmp.copy(y > 0 ? mid.clone().lerp(top, Math.pow(y, .6)) : mid.clone().lerp(bot, Math.pow(-y, .5))); col.push(tmp.r, tmp.g, tmp.b); }
   eg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -81,23 +84,16 @@ scene.fog = new THREE.Fog('#b98f63', 16, 40);
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(es, .03).texture; scene.environmentIntensity = .5; }
 const cam = new THREE.PerspectiveCamera(36, W / H, .1, 60);
 scene.add(new THREE.HemisphereLight('#fff6e8', '#6b4a2a', .25));
-const sun = new THREE.DirectionalLight('#fff2dc', 2.1); sun.position.set(-3, 7, 4); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 20 });
-sun.shadow.radius = 3; sun.shadow.bias = -.0004; sun.shadow.normalBias = .01; scene.add(sun);
+const sun = new THREE.DirectionalLight('#fff6ea', 2.2); sun.position.set(-2.2, 9, 3.2); sun.castShadow = true;  // soft top key -> clean shadows under the item
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -4.5, right: 4.5, top: 4.5, bottom: -4.5, near: 2, far: 20 });
+sun.shadow.radius = 9; sun.shadow.blurSamples = 20; sun.shadow.bias = -.0006; scene.add(sun);
+const rim = new THREE.DirectionalLight('#ffffff', .6); rim.position.set(3, 3, -4); scene.add(rim);
 
 function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
-const table = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: '#c79e72', roughness: .85 }));
-table.rotation.x = -Math.PI / 2; table.position.y = -.18; table.receiveShadow = true; scene.add(table);
-const wall = new THREE.Mesh(new THREE.PlaneGeometry(40, 14), new THREE.MeshStandardMaterial({ color: '#45a274', roughness: 1,
-  map: canvasTex(512, 64, (g, w, h) => { for (let x = 0; x < w; x++) { const v = Math.sin(x * .09) * 14 + Math.sin(x * .023) * 20; g.fillStyle = `rgb(${120 + v},${200 + v},${160 + v})`; g.fillRect(x, 0, 1, h); } }) }));
-wall.position.set(0, 6.8, -6); wall.lookAt(0, 6.8, 10); scene.add(wall);
-const boardTop = canvasTex(1024, 1024, (g, w, h) => { const n = 16, s = w / n; for (let y = 0; y < n; y++) for (let x = 0; x < n + 1; x++) {
-  const off = (y % 2) * s / 2, l = 26 + rnd() * 16; g.fillStyle = `hsl(20,${48 + rnd() * 10}%,${l}%)`; g.fillRect(x * s - off, y * s, s - 2, s - 2);
-  g.strokeStyle = 'rgba(60,25,10,.18)'; for (let r2 = 4; r2 < s; r2 += 6) { g.beginPath(); g.arc(x * s - off + rnd() * s, y * s + rnd() * s, r2, 0, 6.3); g.stroke(); } } });
-const board = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, .18, 128), [
-  new THREE.MeshStandardMaterial({ color: '#7a3a1a', roughness: .7 }), new THREE.MeshStandardMaterial({ map: boardTop, roughness: .6 }), new THREE.MeshStandardMaterial({ color: '#6a3216' })]);
-board.position.y = -.09; board.receiveShadow = true; board.castShadow = true; scene.add(board);
+// invisible floor that only catches shadows -> blank, seamless background
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ color: ITEM.shadow || '#3b2f25', opacity: .38 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 
 // ---------------- materials ----------------
 const GLSL_COMMON = `
@@ -176,7 +172,7 @@ ROUNDS.forEach(r => {
       const P = m.pos, nv = P.length / 3; const cen = [0, 0, 0]; for (let q = 0; q < nv; q++) for (let a = 0; a < 3; a++) cen[a] += P[q * 3 + a] / nv;
       const geo = geoFrom(m, f, (x, y, z, d) => d >= boxSdf(x, y, z, ...o.c, ...o.e) - v * .25, cen);
       const mesh = new THREE.Mesh(geo, pieceMat); mesh.castShadow = mesh.receiveShadow = true; r.group.add(mesh);
-      const step = Math.max(1, Math.floor(nv / 250)), hull = []; for (let q = 0; q < nv; q += step) for (let a = 0; a < 3; a++) hull.push((P[q * 3 + a] - cen[a]) * .97);
+      const step = Math.max(1, Math.floor(nv / 250)), hull = []; for (let q = 0; q < nv; q += step) for (let a = 0; a < 3; a++) hull.push((P[q * 3 + a] - cen[a]) * .92);
       r.pieces.push({ mesh, c: cen, hull: new Float32Array(hull), size: Math.cbrt(8 * o.e[0] * o.e[1] * o.e[2]) });
     }
   } else {
@@ -202,7 +198,7 @@ ROUNDS.forEach(r => {
     list.forEach((p, q) => { aS.setXYZ(q, ...p.sk.map(lin)); aI.setXYZ(q, ...p.ins.map(lin)); aD.setXYZ(q, ...p.dir); });
     geo.setAttribute('iSkin', aS); geo.setAttribute('iIn', aI); geo.setAttribute('iDir', aD);
     const im = new THREE.InstancedMesh(geo, instMat, N); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; r.group.add(im); r.im = im;
-    list.forEach(p => r.pieces.push({ c: p.c, half: p.e.map(x => x * .96), size: Math.cbrt(8 * p.e[0] * p.e[1] * p.e[2]) }));
+    list.forEach(p => r.pieces.push({ c: p.c, half: p.e.map(x => x * .93), size: Math.cbrt(8 * p.e[0] * p.e[1] * p.e[2]) }));
   }
 });
 function mix(a, b, t) { return a + (b - a) * t; }
@@ -227,18 +223,18 @@ const sim = { ri: -1, world: null, bodies: [], s: 0, vy: null };
 function buildSim(ri) {
   if (sim.world) sim.world.free();
   const r = ROUNDS[ri], world = new RAPIER.World({ x: 0, y: -G, z: 0 }); world.timestep = r.im ? 1 / 90 : 1 / 120;
-  world.createCollider(RAPIER.ColliderDesc.cylinder(.09, 2.7).setTranslation(0, -.09, 0).setFriction(.8));
-  world.createCollider(RAPIER.ColliderDesc.cuboid(30, .5, 30).setTranslation(0, -.68, 0).setFriction(.8));
+  world.createCollider(RAPIER.ColliderDesc.cuboid(30, .5, 30).setTranslation(0, -.5, 0).setFriction(.9));
   const hxz = Math.max(HS[0], HS[2]), flat = clamp(HS[1] / hxz * 1.6, .25, 1); seed = 1234 + ri;
   sim.bodies = r.pieces.map(p => {
     const hf = (p.c[1] + HS[1]) / (2 * HS[1]), k = r.pop * flat * (.45 + 1.25 * hf);
-    const b = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.c[0], p.c[1] + OFFY, p.c[2])
-      .setLinvel(p.c[0] / hxz * k * .2 + (rnd() - .5) * .1 * r.pop, (.05 + .25 * rnd()) * r.pop * hf, p.c[2] / hxz * k * .2 + (rnd() - .5) * .1 * r.pop)
-      .setAngvel({ x: (rnd() - .5) * 1.6 * r.pop, y: (rnd() - .5) * 1 * r.pop, z: (rnd() - .5) * 1.6 * r.pop })
-      .setAngularDamping(.4).setLinearDamping(.05).setCcdEnabled(!r.im));
+    const tq = new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - .5) * .18, (rnd() - .5) * .18, (rnd() - .5) * .18)); // tiny tilt so stacks topple
+    const b = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.c[0], p.c[1] + OFFY, p.c[2]).setRotation({ x: tq.x, y: tq.y, z: tq.z, w: tq.w })
+      .setLinvel(p.c[0] / hxz * k * .2 + (rnd() - .5) * (.3 + 1.6 * hf * hf) * r.pop, (.05 + .25 * rnd()) * r.pop * hf, p.c[2] / hxz * k * .2 + (rnd() - .5) * (.3 + 1.6 * hf * hf) * r.pop)
+      .setAngvel({ x: (rnd() - .5) * 3 * r.pop, y: (rnd() - .5) * 1.5 * r.pop, z: (rnd() - .5) * 3 * r.pop })
+      .setAngularDamping(.4).setLinearDamping(.05).setCcdEnabled(false));
     let cd = p.hull ? RAPIER.ColliderDesc.convexHull(p.hull) : null;
     if (!cd) cd = RAPIER.ColliderDesc.cuboid(...(p.half || [p.size / 2, p.size / 2, p.size / 2]));
-    world.createCollider(cd.setFriction(.9).setRestitution(.08).setDensity(1), b); return b;
+    world.createCollider(cd.setFriction(.65).setRestitution(.08).setDensity(1), b); return b;
   });
   sim.world = world; sim.ri = ri; sim.s = 0; sim.vy = new Float32Array(r.pieces.length); sim.last = -1;
 }
@@ -246,8 +242,10 @@ const simTarget = tt => { let s = 0; const h = .004; for (let x = 0; x < tt; x +
 window.IMPACTS = [];
 
 // ---------------- events for audio ----------------
+function cutAt(r, j) { for (const a of AX) { if (j < r.n[a]) return a === 1 ? 0 : planes(a, r.n[a])[j] * (a === 0 ? 1 : .3); j -= r.n[a]; } }
 const EV = []; ROUNDS.forEach((r, ri) => { EV.push({ t: r.cs - .05, type: 'whoosh' });
-  for (let j = 0; j < r.C; j++) { const u = Math.pow((j + .5) / r.C, 1 / 1.25); EV.push({ t: r.cs + u * (r.ce - r.cs), type: 'chop', rate: r.C / (r.ce - r.cs) }); }
+  const tf = f => r.cs + Math.pow(f / r.C, 1 / 1.25) * (r.ce - r.cs);
+  for (let j = 0; j < r.C; j++) EV.push({ t: tf(j + .13), tc: tf(j + .4), type: 'chop', rate: r.C / (r.ce - r.cs), j, n: r.C, pan: (cutAt(r, j) || 0) / Math.max(...HS) });
   EV.push({ t: r.sp, type: 'split', ri, n: r.final }); });
 window.EVENTS = EV;
 
@@ -269,18 +267,18 @@ window.renderAt = function (t) {
   if (split) { const tt = t - r.sp;
     if (sim.ri !== ri || tt < sim.last) buildSim(ri);
     const target = simTarget(tt), dt = sim.world.timestep; while (sim.s + dt <= target) { sim.world.step(); sim.s += dt; }
-    let imp = 0, ie = 0;
+    let imp = 0, ie = 0, ix = 0;
     sim.bodies.forEach((b, q) => { const tr = b.translation(), ro = b.rotation(), vy = b.linvel().y, pc = r.pieces[q];
-      if (sim.vy[q] < -1.2 && vy - sim.vy[q] > 1.2) { imp++; ie += (vy - sim.vy[q]) ** 2 * pc.size ** 3; } sim.vy[q] = vy;
+      if (sim.vy[q] < -1.2 && vy - sim.vy[q] > 1.2) { imp++; const e = (vy - sim.vy[q]) ** 2 * pc.size ** 3; ie += e; ix += tr.x; } sim.vy[q] = vy;
       if (pc.mesh) { pc.mesh.position.set(tr.x, tr.y, tr.z); pc.mesh.quaternion.set(ro.x, ro.y, ro.z, ro.w); }
       else { P.set(tr.x, tr.y, tr.z); Q.set(ro.x, ro.y, ro.z, ro.w); S.set(pc.half[0] * 2, pc.half[1] * 2, pc.half[2] * 2); r.im.setMatrixAt(q, M.compose(P, Q, S)); } });
     if (r.im) r.im.instanceMatrix.needsUpdate = true;
-    if (imp && tt > sim.last && window.RECORD) IMPACTS.push({ t, type: 'impact', n: imp, e: ie, size: r.pieces[0].size, scale: r.final / r.pieces.length });
+    if (imp && tt > sim.last && window.RECORD) IMPACTS.push({ t, type: 'impact', n: imp, e: ie, x: ix / imp, size: r.pieces[0].size, scale: r.final / r.pieces.length });
     sim.last = tt; }
   // camera: slow orbit, push-in each round, gentle sway
   const g = t / END, az = -.35 + .75 * g + .04 * Math.sin(t * .9);
-  const lr = clamp((t - r.cs) / (r.sp + 1.2 - r.cs), 0, 1), dist = (9.6 - .8 * Math.sin(lr * Math.PI) - .6 * g) * Math.max(1, Math.max(...HS) / 1.6), el = .5 + .03 * Math.sin(t * .6);
-  cam.position.set(Math.sin(az) * Math.cos(el) * dist, .9 + Math.sin(el) * dist, Math.cos(az) * Math.cos(el) * dist); cam.lookAt(0, .35, 0);
+  const lr = clamp((t - r.cs) / (r.sp + 1.2 - r.cs), 0, 1), dist = (11.8 - .9 * Math.sin(lr * Math.PI) - .7 * g) * Math.max(1, Math.max(...HS) / 1.6), el = .5 + .03 * Math.sin(t * .6);
+  cam.position.set(Math.sin(az) * Math.cos(el) * dist, .9 + Math.sin(el) * dist, Math.cos(az) * Math.cos(el) * dist); cam.lookAt(0, .15, 0);
   // HUD
   const intro = t < ROUNDS[0].ce; $('intro').style.display = intro ? 'block' : 'none'; $('cnt').style.display = intro ? 'none' : 'block';
   $('intro').children[0].textContent = INTRO_A; $('intro').children[1].textContent = INTRO_B;
