@@ -16,7 +16,8 @@ the docs win. Points marked **CHECK** are not confirmed yet.
 | Real data, key storage, saved numbers | **to do** (sections 4 to 7) |
 | Notifications and background checks | **to do** (section 8) |
 | German | **to do**: fill `_german` in `lib/ui/text.dart` |
-| `.apk` and `.exe` | **to do** (section 9), never built so far |
+| `.apk` | builds; the sample version was made on 26 Dec 2026 |
+| `.exe` | **to do** (section 9), never built so far |
 
 Get the owner's OK on the look before connecting data.
 
@@ -298,7 +299,8 @@ flutter build windows --release
 - The Android release needs `<uses-permission android:name="android.permission.INTERNET"/>`
   in `android/app/src/main/AndroidManifest.xml`. Without it only debug works.
 - Make a signing key for Android once and keep it safe. Without the same key,
-  updates cannot be installed over the old app. Never commit it.
+  updates cannot be installed over the old app. Never commit it. The sample
+  `.apk` used a throwaway test key: remove that app before installing yours.
 - The `.exe` can only be built on Windows. Give the owner the whole folder
   `build/windows/x64/runner/Release`, not only the `.exe`.
 - `flutter_secure_storage` needs the optional "C++ ATL" part of Visual Studio
