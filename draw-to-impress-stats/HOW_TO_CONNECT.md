@@ -2,7 +2,7 @@
 
 This file is for the person (or AI) who finishes the app. It holds everything
 needed: what to ask the owner for, every request, the rules, and how to build.
-API facts were read from the Roblox docs on 26 Dec 2026. If the docs changed,
+API facts were checked against the live Roblox docs on 26 Dec 2026. If the docs changed,
 the docs win. Points marked **CHECK** are not confirmed yet.
 
 ## 1. Where the project stands
@@ -202,10 +202,18 @@ GET https://games.roblox.com/v1/games?universeIds=U
 GET https://games.roblox.com/v1/games/votes?universeIds=U
 ```
 
-Expected: `data[0].playing`, `.visits`, `.favoritedCount`, and
-`data[0].upVotes`, `.downVotes`. **CHECK**: these field names are from
-experience, not from the docs, because this old API is hardly documented there.
+Fields: `data[0].playing`, `.visits`, `.favoritedCount`, and
+`data[0].upVotes`, `.downVotes`. Confirmed with real answers on 26 Dec 2026.
 Use a separate HTTP client that does not know the key at all.
+
+### 5.6 The game is very new
+
+Roblox says the game was created on **24 Dec 2026** (`created` in 5.5). So:
+
+- Do not show days before that date as 0. Leave them out.
+- Day 7 numbers cannot exist before about 1 Jan 2027, and Day 1 and "similar
+  games" may be empty for a while. The charts then say "No numbers yet".
+- Few players make percent changes jump a lot. That is normal.
 
 ## 6. Errors
 
