@@ -3,6 +3,7 @@ library;
 
 import 'dart:math';
 
+import 'catalog.dart';
 import 'models.dart';
 
 /// What the sample data should pretend.
@@ -71,6 +72,7 @@ Dashboard sampleDashboard(DateTime nowUtc, Scenario scenario) {
     value: GameStats(
       total: Counters(total),
       days: days,
+      today: days.last,
       yesterdaySameTime: day(1, part: partOfDay),
     ),
     at: saved,
@@ -131,6 +133,7 @@ Dashboard sampleDashboard(DateTime nowUtc, Scenario scenario) {
                   unfinished: ago == 0,
                 ),
             ],
+            today: Counters(const {}, day: today, unfinished: true),
             yesterdaySameTime: null,
           ),
           at: saved,
@@ -199,8 +202,18 @@ Official _official(DateTime today, DateTime now) {
   }
 
   final hourly = Random(99);
+  const middle = {
+    Unit.count: 420.0,
+    Unit.share: .12,
+    Unit.minutes: 11.0,
+    Unit.seconds: 260.0,
+    Unit.robux: 61.0,
+    Unit.days: 1.4,
+  };
   return Official(
     series: {
+      for (final (i, m) in metrics.indexed)
+        m.name: daily(40 + i, middle[m.unit]! * .8, middle[m.unit]!),
       'DailyActiveUsers.new': daily(1, 320, 520, wobble: .3),
       'DailyActiveUsers.returning': daily(2, 90, 205, wobble: .25),
       'PeakConcurrentPlayers': daily(3, 19, 38, wobble: .3, count: 28),
@@ -254,6 +267,13 @@ Official _official(DateTime today, DateTime now) {
       FunnelStep('Voted', 7710),
       FunnelStep('Saw the results', 7290),
     ],
+    splits: {
+      for (final s in splits)
+        s.id: [
+          for (final (i, name) in _groupNames[s.id]!.indexed)
+            FunnelStep(name, 5200 ~/ (i + 1.4)),
+        ],
+    },
     benchmarks: const {
       'ForwardD1Retention': Benchmark(middle: .067, top: .128),
       'ForwardD7Retention': Benchmark(middle: .014, top: .036),
@@ -262,3 +282,17 @@ Official _official(DateTime today, DateTime now) {
     },
   );
 }
+
+const _devices = ['Phone', 'Computer', 'Tablet', 'Console'];
+const _countries = ['Country A', 'Country B', 'Country C', 'Country D'];
+const _groupNames = {
+  'byproduct': ['+2 minutes', 'VIP pass', 'Coin bag'],
+  'bydevice': _devices,
+  'bycountry': _countries,
+  'byage': ['9 to 12', '13 to 15', '16 to 17', '18 and older'],
+  'bygender': ['Female', 'Male', 'Unknown'],
+  'bysource': ['Home', 'Search', 'Friends', 'Other'],
+  'byfirststay': ['0 to 1 min', '1 to 3 min', '3 to 10 min', 'over 10 min'],
+  'moneydevice': _devices,
+  'moneycountry': _countries,
+};

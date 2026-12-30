@@ -1,22 +1,29 @@
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:material_ui/material_ui.dart' show IconData, Icons;
 
+import '../data/catalog.dart';
 import '../data/models.dart';
+import 'german.dart';
 
-/// Looks up a text. English is the key, German is added in a later step.
+/// "en" or "de". Starts with the language of the device.
+String language = PlatformDispatcher.instance.locale.languageCode == 'de'
+    ? 'de'
+    : 'en';
+bool get _de => language == 'de';
+
+/// Looks up a text. The English text is the key.
 String tr(String english, [Map<String, Object> values = const {}]) {
-  var text = _german[english] ?? english;
+  var text = (_de ? german[english] : null) ?? english;
   values.forEach((k, v) => text = text.replaceAll('{$k}', '$v'));
   return text;
 }
-
-/// Filled in work step 5.
-const Map<String, String> _german = {};
 
 String whole(num n) {
   final digits = n.round().abs().toString();
   final out = StringBuffer(n < 0 ? '-' : '');
   for (var i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
+    if (i > 0 && (digits.length - i) % 3 == 0) out.write(_de ? '.' : ',');
     out.write(digits[i]);
   }
   return out.toString();
@@ -29,10 +36,25 @@ String compact(num n) {
   return n == n.roundToDouble() ? whole(n) : _trim(n);
 }
 
-String _trim(num n) => n.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '');
+String _point(String s) => _de ? s.replaceFirst('.', ',') : s;
+
+String _trim(num n) =>
+    _point(n.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), ''));
+
+/// Small numbers keep one digit, so 0.4 never looks like 0.
+String number(num n) => n.abs() < 10 ? _trim(n) : whole(n);
+
+String formatUnit(Unit unit, double v) => switch (unit) {
+  Unit.count => number(v),
+  Unit.share => percent(v, digits: 1),
+  Unit.minutes => '${_point(v.toStringAsFixed(1))} min',
+  Unit.seconds => duration(v),
+  Unit.robux => 'R\$ ${number(v)}',
+  Unit.days => tr('{n} days', {'n': _trim(v)}),
+};
 
 String percent(double share, {int digits = 0}) =>
-    '${(share * 100).toStringAsFixed(digits)}%';
+    '${_point((share * 100).toStringAsFixed(digits))}%';
 
 /// 432 seconds -> "7m 12s"; 98 hours -> "98h 5m".
 String duration(num seconds) {
@@ -275,5 +297,157 @@ const help = <String, Help>{
     'Rescued players',
     'How often a player fell out of the map and was brought back. This should stay near zero.',
     _r,
+  ),
+  'mau': Help(
+    'Players in 28 days',
+    'How many different people played in the last 28 days.',
+    _r,
+  ),
+  'sticky': Help(
+    'Loyal players',
+    'Of 100 people who played this month, how many play on one normal day. Higher is better.',
+    _r,
+  ),
+  'hours': Help(
+    'Hours played',
+    'The play time of all players together, in hours, counted by Roblox.',
+    _r,
+  ),
+  'sessions': Help(
+    'Visits, by Roblox',
+    'How often somebody joined, counted by Roblox.',
+    _r,
+  ),
+  'd30': Help(
+    'Back after a month',
+    'Of 100 new players, how many came back 30 days later. This needs a game that is at least a month old.',
+    _r,
+  ),
+  'clicks': Help(
+    'Opened your game page',
+    'How many people opened the page of your game.',
+    _r,
+  ),
+  'plays': Help(
+    'People who played',
+    'How many people started your game after they saw it.',
+    _r,
+  ),
+  'goodplays': Help(
+    'Real players',
+    'How many people played long enough for Roblox to count it as a good play.',
+    _r,
+  ),
+  'ctr': Help(
+    'Saw it and clicked',
+    'Of 100 people who saw your game picture, how many clicked it.',
+    _r,
+  ),
+  'clickcvr': Help(
+    'Game page: clicked play',
+    'The success of your game page, as Roblox measures it.',
+    _r,
+  ),
+  'endcvr': Help(
+    'Saw it and played, everywhere',
+    'Of 100 people who saw your game anywhere on Roblox, how many played.',
+    _r,
+  ),
+  'homeplay': Help(
+    'First day from Home',
+    'How long a player from Home plays on the first day.',
+    _r,
+  ),
+  'homedays': Help(
+    'Days in the first week',
+    'On how many days a player from Home plays in days 2 to 7.',
+    _r,
+  ),
+  'homefriends': Help(
+    'With friends',
+    'On how many days a player from Home plays together with friends on purpose.',
+    _r,
+  ),
+  'crashcount': Help(
+    'Number of crashes',
+    'How often the game closed by itself for players.',
+    _r,
+  ),
+  'oom': Help(
+    'Memory full',
+    'How often the game closed because a device had no memory left.',
+    _r,
+  ),
+  'fpslow': Help(
+    'Slow devices',
+    'Pictures per second on the slowest devices: 1 of 10 players sees even fewer.',
+    _r,
+  ),
+  'serverfps': Help(
+    'Server speed',
+    'How fast your servers work. 60 is the best.',
+    _r,
+  ),
+  'halfsession': Help(
+    'Normal visit',
+    'Half of all visits are longer than this, half are shorter.',
+    _r,
+  ),
+  'reports': Help(
+    'Reports',
+    'How often players reported something in your game.',
+    _r,
+  ),
+  'arppu': Help(
+    'Robux per buyer',
+    'How much one buyer spends on a day, on average.',
+    _r,
+  ),
+  'arpu': Help(
+    'Robux per player',
+    'All Robux of a day divided by all players of that day.',
+    _r,
+  ),
+  'byproduct': Help(
+    'Best sellers',
+    'Which products made the most Robux in the last 28 days.',
+    _r,
+  ),
+  'bydevice': Help('Devices', 'What people play on, last 28 days.', _r),
+  'bycountry': Help(
+    'Countries',
+    'Where your players come from, last 28 days.',
+    _r,
+  ),
+  'byage': Help('Age', 'How old your players are, last 28 days.', _r),
+  'bygender': Help(
+    'Gender',
+    'As players set it in their Roblox account, last 28 days.',
+    _r,
+  ),
+  'bysource': Help(
+    'How they found you',
+    'Where on Roblox players started your game, last 28 days.',
+    _r,
+  ),
+  'byfirststay': Help(
+    'First visit length',
+    'How long new players stayed on their first visit, last 28 days.',
+    _r,
+  ),
+  'moneydevice': Help(
+    'Robux by device',
+    'On which devices people buy, last 28 days.',
+    _r,
+  ),
+  'moneycountry': Help(
+    'Robux by country',
+    'In which countries people buy, last 28 days.',
+    _r,
+  ),
+  'alltime': Help(
+    'Since the start',
+    'Everything your own counters collected since the first day.',
+    _g,
   ),
 };

@@ -11,6 +11,13 @@ const likeGoal = 100;
 /// Both groups of the loading screen test need this many first visits.
 const testMinimum = 1500;
 
+/// First day of the game. There are no numbers before it.
+final gameStart = DateTime.utc(2026, 12, 24);
+
+/// Set to true if the counter `products` also counts "+2 minutes".
+/// Otherwise one sale would be reported twice.
+const moreTimeIsInProducts = false;
+
 /// Opens Roblox's "create key" form with our three read permissions filled in.
 ///
 /// Format: https://create.roblox.com/docs/en-us/cloud/auth/api-keys.md

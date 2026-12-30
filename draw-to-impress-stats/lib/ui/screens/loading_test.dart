@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../config.dart';
 import '../../data/logic.dart';
 import '../../data/models.dart';
-import '../../state.dart';
+import '../scope.dart';
 import '../text.dart';
 import '../theme.dart';
 import '../widgets.dart';

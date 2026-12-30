@@ -1,11 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'config.dart';
-import 'state.dart';
+import 'ui/scope.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
 
-void main() => runApp(StatsApp(state: AppState()));
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final state = await createApp();
+  runApp(StatsApp(state: state));
+  await state.start();
+}
 
 class StatsApp extends StatelessWidget {
   const StatsApp({super.key, required this.state});

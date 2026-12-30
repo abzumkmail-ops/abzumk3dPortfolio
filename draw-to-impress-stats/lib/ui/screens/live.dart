@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../config.dart';
 import '../../data/logic.dart';
 import '../../data/models.dart';
-import '../../state.dart';
+import '../scope.dart';
 import '../charts.dart';
 import '../text.dart';
 import '../theme.dart';
@@ -82,12 +82,16 @@ class _PlayersCard extends StatelessWidget {
                 : null,
           ),
           Text(
-            playing == null ? tr('Not loaded') : whole(playing),
+            playing != null
+                ? whole(playing)
+                : tr(public.error == null ? 'Loading' : 'Not loaded'),
             style: fredoka(playing == null ? 30 : 76, c.text),
           ),
           const SizedBox(height: 14),
           if (servers == null)
-            _ServersProblem(live.error)
+            live.error == null
+                ? Text(tr('Loading'), style: nunito(14, c.soft))
+                : _ServersProblem(live.error!)
           else if (servers.isEmpty)
             Text(
               tr('No server is running right now.'),
@@ -170,27 +174,34 @@ class _Server extends StatelessWidget {
 
 class _ServersProblem extends StatelessWidget {
   const _ServersProblem(this.reason);
-  final String? reason;
+  final String reason;
 
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 10,
       children: [
-        Icon(Icons.cloud_off_rounded, size: 20, color: c.bad),
-        const SizedBox(width: 9),
-        Expanded(
-          child: Text(
-            tr('Servers could not be loaded. {why}', {'why': tr(reason ?? '')}),
-            style: nunito(14, c.text),
+        Row(
+          children: [
+            Icon(Icons.cloud_off_rounded, size: 20, color: c.bad),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(
+                tr('Servers could not be loaded. {why}', {'why': tr(reason)}),
+                style: nunito(14, c.text),
+              ),
+            ),
+          ],
+        ),
+        // Without a key, trying again cannot help.
+        if (AppScope.of(context).hasKey || AppScope.of(context).isSample)
+          BigButton(
+            tr('Try again'),
+            quiet: true,
+            onTap: AppScope.of(context).refresh,
           ),
-        ),
-        const SizedBox(width: 8),
-        BigButton(
-          tr('Try again'),
-          quiet: true,
-          onTap: AppScope.of(context).refresh,
-        ),
       ],
     );
   }
@@ -266,6 +277,14 @@ class _Today extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.c;
     final t = g.today, y = g.yesterdaySameTime;
+    if (t == null) {
+      return Panel(
+        child: Text(
+          tr('The numbers of today are not here yet.'),
+          style: nunito(15, c.text),
+        ),
+      );
+    }
     List<double> spark(num? Function(Counters) f) => [
       for (final d
           in g.days
@@ -368,9 +387,9 @@ class _HealthCard extends StatelessWidget {
                 : Sparkline([for (final x in o[metric]) x.value], height: 24),
           ),
           SizedBox(
-            width: 74,
+            width: 84,
             child: Text(
-              p == null ? tr('no data') : f(p.value),
+              p == null ? missing(o, metric) : f(p.value),
               textAlign: TextAlign.right,
               style: nunito(16, c.text, weight: FontWeight.w800),
             ),

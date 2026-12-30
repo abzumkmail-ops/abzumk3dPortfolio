@@ -1,13 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../config.dart';
-import '../state.dart';
+import 'scope.dart';
 import 'screens/back.dart';
 import 'screens/days.dart';
 import 'screens/funnel.dart';
+import 'screens/health.dart';
 import 'screens/live.dart';
 import 'screens/loading_test.dart';
 import 'screens/money.dart';
+import 'screens/players.dart';
 import 'screens/settings.dart';
 import 'text.dart';
 import 'theme.dart';
@@ -27,6 +29,8 @@ const _pages = [
   _Page('Funnel', Icons.filter_alt_rounded, FunnelScreen()),
   _Page('Test', Icons.science_rounded, LoadingTestScreen()),
   _Page('Coming back', Icons.replay_rounded, BackScreen()),
+  _Page('Players', Icons.groups_rounded, PlayersScreen()),
+  _Page('Health', Icons.monitor_heart_rounded, HealthScreen()),
   _Page('Settings', Icons.settings_rounded, SettingsScreen()),
 ];
 
@@ -50,7 +54,7 @@ class Shell extends StatelessWidget {
         bottom: !phone,
         child: Column(
           children: [
-            const _SampleStrip(),
+            if (state.isSample) const _SampleStrip(),
             Expanded(
               child: phone
                   ? page

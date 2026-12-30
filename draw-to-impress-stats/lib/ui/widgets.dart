@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/catalog.dart';
 import '../data/models.dart';
-import '../state.dart';
+import '../data/roblox_api.dart' show Problem;
+import 'scope.dart';
 import 'charts.dart';
 import 'text.dart';
 import 'theme.dart';
@@ -699,6 +701,8 @@ class SourceView<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final value = source.value;
     if (value == null) {
+      if (source.error == null) return LoadingCard(name);
+      if (source.error == Problem.noKey.text) return const NoKeyCard();
       return ProblemCard(name: name, reason: source.error);
     }
     if (source.error == null) return builder(value);
@@ -709,7 +713,7 @@ class SourceView<T> extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 10),
           child: Tag(
             tr('{why}. Saved numbers from {time}', {
-              'why': tr(source.error!),
+              'why': tr(source.error!).replaceFirst(RegExp(r'\.$'), ''),
               'time': ago(source.at!, AppScope.of(context).now),
             }),
             icon: Icons.cloud_off_rounded,
@@ -720,6 +724,70 @@ class SourceView<T> extends StatelessWidget {
       ],
     );
   }
+}
+
+class LoadingCard extends StatelessWidget {
+  const LoadingCard(this.name, {super.key});
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => Panel(
+    child: Row(
+      children: [
+        SizedBox(
+          width: 20,
+          height: 20,
+          child: CircularProgressIndicator(
+            strokeWidth: 3,
+            color: context.c.pink,
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Text(
+            tr('{x}: loading', {'x': name}),
+            style: nunito(15, context.c.text),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class NoKeyCard extends StatelessWidget {
+  const NoKeyCard({super.key});
+
+  @override
+  Widget build(BuildContext context) => Panel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.key_rounded, color: context.c.gold, size: 22),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                tr('Your Roblox key is missing'),
+                style: fredoka(17, context.c.text),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          tr('Settings shows you how to make it. It takes two minutes.'),
+          style: nunito(14, context.c.soft),
+        ),
+        const SizedBox(height: 14),
+        BigButton(
+          tr('Open settings'),
+          icon: Icons.settings_rounded,
+          onTap: AppScope.of(context).openSettings,
+        ),
+      ],
+    ),
+  );
 }
 
 class ProblemCard extends StatelessWidget {
@@ -811,133 +879,96 @@ class SaleRow extends StatelessWidget {
   }
 }
 
-/// The "cha-ching" message that drops in at the top while the app is open.
-class SaleBanner extends StatelessWidget {
-  const SaleBanner({super.key, required this.title, required this.text});
-  final String title, text;
+// --- Official numbers -------------------------------------------------------
+
+/// What to say when there is no value: never a wrong 0.
+String missing(Official o, String id) => tr(
+  o.waiting.contains(id)
+      ? 'Loading'
+      : o.problems.contains(id)
+      ? 'Not loaded'
+      : 'No data yet',
+);
+
+/// One official number with its history as a tiny line.
+class OfficialCard extends StatelessWidget {
+  const OfficialCard(this.o, this.metric, this.helpId, {super.key, this.color});
+  final Official o;
+  final String metric, helpId;
+  final Color? color;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Palette.yellow,
-    elevation: 12,
-    borderRadius: BorderRadius.circular(22),
-    child: Padding(
-      padding: const EdgeInsets.all(14),
-      child: Row(
+  Widget build(BuildContext context) {
+    final p = o.latest(metric);
+    final line = [
+      for (final x in o[metric])
+        if (!x.unfinished) x.value,
+    ];
+    return NumberCard(
+      helpId: helpId,
+      value: p == null
+          ? missing(o, metric)
+          : formatUnit(metricNamed(metric).unit, p.value),
+      note: p == null ? null : dateLong(p.time),
+      spark: line.length < 2 ? null : line,
+      sparkColor: color,
+    );
+  }
+}
+
+/// All numbers of one section of the catalog.
+List<Cell> sectionCells(Official o, Section section) => [
+  for (final m in metrics)
+    if (m.section == section)
+      Cell(OfficialCard(o, m.name, m.help), phone: 1, tablet: 1, desktop: 2),
+];
+
+/// A number divided into groups, as a list of bars.
+class SplitCard extends StatelessWidget {
+  const SplitCard(this.o, this.id, {super.key, this.color});
+  final Official o;
+  final String id;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final rows = o.splits[id] ?? const [];
+    final unit = splits.firstWhere((s) => s.id == id).unit;
+    final most = rows.isEmpty ? 1 : rows.first.count;
+    final all = rows.fold<num>(0, (a, r) => a + r.count);
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: const Color(0xFF2B1D05),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(
-              Icons.sell_rounded,
-              color: Palette.yellow,
-              size: 24,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(title, style: fredoka(18, const Color(0xFF2B1D05))),
-                const SizedBox(height: 2),
-                Text(
-                  text,
-                  style: nunito(
-                    14,
-                    const Color(0xFF4A3510),
-                    weight: FontWeight.w700,
+          CardTitle(id),
+          const SizedBox(height: 6),
+          if (rows.isEmpty) Text(missing(o, id), style: nunito(14, c.soft)),
+          for (final r in rows) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 7, bottom: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      r.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: nunito(14, c.text, weight: FontWeight.w700),
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  Text(
+                    '${formatUnit(unit, r.count.toDouble())}  ·  ${percent(r.count / all)}',
+                    style: nunito(13, c.soft),
+                  ),
+                ],
+              ),
             ),
-          ),
+            Meter(r.count / most, color: color, height: 8),
+          ],
         ],
       ),
-    ),
-  );
-}
-
-void showSaleBanner(BuildContext context, String title, String text) {
-  final overlay = Overlay.of(context);
-  late OverlayEntry entry;
-  entry = OverlayEntry(
-    builder: (_) => _DropIn(
-      onDone: () => entry.remove(),
-      child: SaleBanner(title: title, text: text),
-    ),
-  );
-  overlay.insert(entry);
-}
-
-class _DropIn extends StatefulWidget {
-  const _DropIn({required this.child, required this.onDone});
-  final Widget child;
-  final VoidCallback onDone;
-
-  @override
-  State<_DropIn> createState() => _DropInState();
-}
-
-class _DropInState extends State<_DropIn> with SingleTickerProviderStateMixin {
-  late final AnimationController _time;
-  late final Animation<double> _shown;
-
-  @override
-  void initState() {
-    super.initState();
-    _time = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 4500),
     );
-    _shown = TweenSequence([
-      TweenSequenceItem(
-        tween: Tween(
-          begin: 0.0,
-          end: 1.0,
-        ).chain(CurveTween(curve: Curves.easeOutBack)),
-        weight: 10,
-      ),
-      TweenSequenceItem(tween: ConstantTween(1.0), weight: 83),
-      TweenSequenceItem(
-        tween: Tween(
-          begin: 1.0,
-          end: 0.0,
-        ).chain(CurveTween(curve: Curves.easeIn)),
-        weight: 7,
-      ),
-    ]).animate(_time);
-    _time.forward().whenComplete(widget.onDone);
   }
-
-  @override
-  void dispose() {
-    _time.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Positioned(
-    top: MediaQuery.paddingOf(context).top + 34,
-    left: 14,
-    right: 14,
-    child: AnimatedBuilder(
-      animation: _shown,
-      builder: (_, child) => Transform.translate(
-        offset: Offset(0, (_shown.value - 1) * 160),
-        child: child,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: widget.child,
-        ),
-      ),
-    ),
-  );
 }

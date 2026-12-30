@@ -171,14 +171,17 @@ double _normalCdf(double z) {
 /// old sales are not news. A counter that went down is ignored.
 List<Sale> newSales(Counters? before, Counters now, DateTime at) {
   if (before == null) return const [];
-  const fields = {
-    SaleKind.product: 'products',
-    SaleKind.moreTime: 'moretime',
-    SaleKind.pass: 'passes',
-  };
+  int more(String field) => max(0, (now[field] - before[field]).toInt());
+  final time = more('moretime');
+  final products = more('products') - (moreTimeIsInProducts ? time : 0);
   return [
-    for (final MapEntry(key: kind, value: field) in fields.entries)
-      if (now[field] > before[field])
-        Sale(kind, (now[field] - before[field]).toInt(), at),
+    if (products > 0) Sale(SaleKind.product, products, at),
+    if (time > 0) Sale(SaleKind.moreTime, time, at),
+    if (more('passes') > 0) Sale(SaleKind.pass, more('passes'), at),
   ];
 }
+
+/// How many things were bought, in one entry.
+int salesIn(Counters c) =>
+    (c['products'] + c['passes'] + (moreTimeIsInProducts ? 0 : c['moretime']))
+        .toInt();

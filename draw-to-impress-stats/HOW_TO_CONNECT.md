@@ -1,36 +1,36 @@
-# Draw to Impress Stats: how to connect the real data
+# Draw to Impress Stats: how it is connected
 
-This file is for the person (or AI) who finishes the app. It holds everything
-needed: what to ask the owner for, every request, the rules, and how to build.
-API facts were checked against the live Roblox docs on 26 Dec 2026. If the docs changed,
-the docs win. Points marked **CHECK** are not confirmed yet.
+This file is for the person (or AI) who works on the app after this. It holds
+the requests, the rules, what is not confirmed yet, and how to build.
+API facts were checked against the live Roblox docs in December 2026. If the
+docs changed, the docs win. Points marked **CHECK** need a real key.
 
-## 1. Where the project stands
+## 1. Where the project stands (30 Dec 2026)
 
 | Part | State |
 |---|---|
-| All 7 screens, phone and PC layout, black and cream look | done, with sample data |
-| Calculations (funnel, test winner, new sales) with tests | done: `lib/data/logic.dart` |
-| "Create key" link | built and tested: `lib/config.dart` |
-| Sale sound | made: `assets/sounds/cha_ching.wav`, not wired up |
-| Real data, key storage, saved numbers | **to do** (sections 4 to 7) |
-| Notifications and background checks | **to do** (section 8) |
-| German | **to do**: fill `_german` in `lib/ui/text.dart` |
-| `.apk` | builds; the sample version was made on 26 Dec 2026 |
+| All screens, phone and PC layout, black and cream look | done |
+| Real data, saved numbers, limits | done: `lib/data/roblox_api.dart`, `loader.dart`, `storage.dart`. Tested with made-up answers, **not yet with a working key** |
+| Public numbers | done, checked with the real game |
+| Key entry, test, delete | done; saving checked on an Android 12 emulator |
+| Messages, sounds, background check | done: `lib/notify.dart`, `lib/state.dart`, `lib/data/alerts.dart`. Test message and background run checked on the emulator |
+| German | done: `lib/ui/german.dart` |
+| `.apk` | built, signed with a throwaway test key |
 | `.exe` | **to do** (section 9), never built so far |
 
-Get the owner's OK on the look before connecting data.
+To add another official number, add one line in `lib/data/catalog.dart` and its
+help text in `lib/ui/text.dart` and `german.dart`.
 
 ## 2. What the owner has to provide
 
-1. **OK on the look.**
-2. **An answer:** does the counter `products` already include `moretime`
-   ("+2 minutes")? If yes, subtract it, or one sale is reported twice.
-3. **A Roblox API key, typed by the owner into the finished app.**
+1. **An answer:** does the counter `products` already include `moretime`
+   ("+2 minutes")? If yes, set `moreTimeIsInProducts` in `lib/config.dart` to
+   true, or one sale is reported twice.
+2. **A Roblox API key, typed by the owner into the finished app.**
    Nobody else needs it. Do not ask for it in a chat, mail or file. If you
    need to test with real data, the owner can run your build, or make a second
    key on a separate account and delete it afterwards.
-4. **An account with the right group role** (the game belongs to a group). A
+3. **An account with the right group role** (the game belongs to a group). A
    key can only do what the account that made it can do. The group owner can do
    everything. Any other account needs a role with:
    - *Analytics*: view the analytics of the group's games
@@ -62,25 +62,12 @@ The key needs exactly these permissions, limited to the game:
 - Never show a wrong 0. "Not loaded" and "0" are different things.
 - One broken source must not empty the screen.
 
-## 4. Where to plug in
+## 4. How it fits together
 
-Every screen reads one object, `Dashboard` (`lib/data/models.dart`). It has one
-`Loaded<T>` per source: `value`, `at` (time of the numbers) and `error`.
-
-- `value` set, `error` null: normal
-- `value` set, `error` set: old numbers with a note "Saved numbers from ..."
-- `value` null: a card with the reason and "Try again"
-
-So: write one class per source that returns a `Loaded<T>`, and let
-`AppState.refresh()` in `lib/state.dart` load all four at the same time instead
-of calling `sampleDashboard`. The screens need no change. Afterwards remove
-`lib/data/sample.dart` from the app (keep it for tests), the yellow strip in
-`shell.dart`, and the "Try the sample version" card in `settings.dart`.
-
-Packages that fit (newest versions on 26 Dec 2026): `http` 1.7.0,
-`flutter_secure_storage` 11.2.0, `flutter_local_notifications` 23.2.0,
-`workmanager` 0.10.11 (Android only), `url_launcher` 6.3.3,
-`path_provider` 2.1.7.
+`Loader` asks each source on its own, keeps the answers in `numbers.json` in the
+app's private folder, and builds one `Dashboard` from it. The screens only know
+the `Dashboard`. So one broken source never empties a screen, and the app shows
+the same thing offline. Past days are asked for once and then kept.
 
 ## 5. The requests
 
@@ -180,7 +167,7 @@ step number in `value`. Do not type the names in by hand.
 - **CHECK** the units. The app expects shares as `0.083` for 8.3 %. The docs
   show retention like this, but do not say it for `PayingUsersCVR`, the `RFY...`
   metrics and `ClientCrashRate15m`. Compare each with the Creator Dashboard.
-- **CHECK** the rate limits of this API: the guide does not list them.
+- Limit seen in the answers: 30 requests a minute. The app stays at about 26.
 
 ### 5.4 Similar games -> `Official.benchmarks` (experimental at Roblox)
 
@@ -245,28 +232,15 @@ your keys on Roblox, turn 'Enable Key' off and on again, or create a new key."
 
 ## 8. Notifications
 
-### New sales, in the style of Shopify
+### New sales
 
-1. Load `total`. Compare `products`, `moretime` and `passes` with the last look
-   (`newSales` in `logic.dart` does this, with tests).
-2. Save the new counters **before** showing the message, so nothing is reported
-   twice, even if the phone stops the app.
-3. The very first look only saves. Old sales are no news.
-4. One message for everything new:
-   title `Cha-ching! 2 new sales`, text `1 × +2 minutes, 1 × Game pass`,
-   last line `Today so far: 24 sales`.
-5. Own Android channel "New sales" with `cha_ching.wav` (copy it to
-   `android/app/src/main/res/raw/`), small icon = price tag, color `#F8D77E`.
-6. App open: use `showSaleBanner` from `widgets.dart` and refresh the list.
-
-The counters say **how many** were sold, not who bought or which product. Robux
-come only from `ItemMonetizationRevenue`, per hour. Do not invent a Robux amount
-for a single sale.
-
-**How fast:** app open = about 1 to 3 minutes (the game saves every 2 minutes).
-Phone with the app closed = about 15 minutes, sometimes much later, because
-Android decides. PC = only while the app runs. Really instant messages would need
-a server or a change in the game, and the owner wants neither.
+- One message for every single sale, at most 25 in one go (Android shows about
+  50 per app). The last one then says how many more there were.
+- The first look only remembers the numbers, so old sales are never reported.
+- One sound for all messages, chosen in the settings, never the system sound.
+  All sounds are made by `tool/make_sounds.py`. Android ties a sound to a
+  "channel", so every sound has its own.
+- The counters hold only how many were sold: no buyer, no price.
 
 ### Other alerts
 
@@ -296,8 +270,6 @@ flutter build apk --release
 flutter build windows --release
 ```
 
-- The Android release needs `<uses-permission android:name="android.permission.INTERNET"/>`
-  in `android/app/src/main/AndroidManifest.xml`. Without it only debug works.
 - Make a signing key for Android once and keep it safe. Without the same key,
   updates cannot be installed over the old app. Never commit it. The sample
   `.apk` used a throwaway test key: remove that app before installing yours.

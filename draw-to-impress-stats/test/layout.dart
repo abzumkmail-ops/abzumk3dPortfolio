@@ -1,5 +1,7 @@
 import 'package:dti_stats/data/sample.dart';
 import 'package:dti_stats/main.dart';
+import 'package:dti_stats/state.dart';
+import 'package:dti_stats/ui/text.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,11 +17,14 @@ void checkLayout(Map<String, Size> sizes) {
         t.view.physicalSize = size;
         t.platformDispatcher.textScaleFactorTestValue = big;
         addTearDown(t.view.reset);
+        addTearDown(() => language = 'en');
         addTearDown(t.platformDispatcher.clearAllTestValues);
         final state = sampleState();
         await t.pumpWidget(StatsApp(state: state));
-        for (final s in Scenario.values) {
-          for (var page = 0; page < 7; page++) {
+        for (final (i, s) in Scenario.values.indexed) {
+          // German words are longer.
+          state.setLanguage(i.isEven ? 'de' : 'en');
+          for (var page = 0; page <= settingsPage; page++) {
             state
               ..setScenario(s)
               ..setPage(page);

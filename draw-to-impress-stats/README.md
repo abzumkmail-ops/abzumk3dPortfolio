@@ -1,9 +1,9 @@
 # Draw to Impress Stats
 
 Private, read-only stats app for the Roblox game "Draw to Impress", for Android
-and Windows. This version shows **sample data only**.
+and Windows. The owner types the Roblox key into the app, it stays on the device.
 
-- Pictures of every screen: folder `pictures`
-- How to connect the real data and build the app: [HOW_TO_CONNECT.md](HOW_TO_CONNECT.md)
+- Pictures of every screen, with made-up numbers: folder `pictures`
+- How it is connected and how to build it: [HOW_TO_CONNECT.md](HOW_TO_CONNECT.md)
 
 Never put a Roblox API key into this project.

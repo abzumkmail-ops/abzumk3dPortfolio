@@ -33,19 +33,21 @@ class GameStats {
   const GameStats({
     required this.total,
     required this.days,
+    required this.today,
     required this.yesterdaySameTime,
   });
 
   final Counters total;
 
-  /// Oldest first, the last one is today.
+  /// Oldest first. A day that could not be loaded is left out.
   final List<Counters> days;
+
+  /// Null when today's numbers are not here yet.
+  final Counters? today;
 
   /// What yesterday's entry said at this time of day. The game does not save
   /// this, so the app collects it itself. Null until it has a full day.
   final Counters? yesterdaySameTime;
-
-  Counters get today => days.last;
 }
 
 /// The memory store `Servers_v1`: players in each running server.
@@ -64,6 +66,23 @@ class PublicNumbers {
     required this.dislikes,
   });
   final int playing, visits, favorites, likes, dislikes;
+
+  Map<String, int> toJson() => {
+    'playing': playing,
+    'visits': visits,
+    'favorites': favorites,
+    'likes': likes,
+    'dislikes': dislikes,
+  };
+
+  static PublicNumbers fromJson(Map<String, dynamic> j) => PublicNumbers(
+    playing: j['playing'] as int,
+    visits: j['visits'] as int,
+    favorites: j['favorites'] as int,
+    likes: j['likes'] as int,
+    dislikes: j['dislikes'] as int,
+  );
+
   double get likeShare => likes / (likes + dislikes);
 }
 
@@ -97,10 +116,22 @@ class Official {
     required this.series,
     required this.roundFlow,
     required this.benchmarks,
+    this.splits = const {},
+    this.waiting = const {},
+    this.problems = const {},
   });
   final Map<String, List<Point>> series;
   final List<FunnelStep> roundFlow;
   final Map<String, Benchmark> benchmarks;
+
+  /// Numbers divided into groups, biggest first.
+  final Map<String, List<FunnelStep>> splits;
+
+  /// Not asked for yet.
+  final Set<String> waiting;
+
+  /// Metrics that could not be loaded and have no saved numbers.
+  final Set<String> problems;
 
   List<Point> operator [](String metric) => series[metric] ?? const [];
 
@@ -121,6 +152,18 @@ class Sale {
   final SaleKind kind;
   final int count;
   final DateTime at;
+
+  Map<String, Object> toJson() => {
+    'kind': kind.name,
+    'count': count,
+    'at': at.toIso8601String(),
+  };
+
+  static Sale fromJson(Map<String, dynamic> j) => Sale(
+    SaleKind.values.byName(j['kind'] as String),
+    j['count'] as int,
+    DateTime.parse(j['at'] as String),
+  );
 }
 
 /// Everything the screens show.

@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 final sampleTime = DateTime.utc(2026, 12, 26, 15, 20);
 
 AppState sampleState({ThemeMode mode = ThemeMode.dark}) =>
-    AppState(clock: () => sampleTime, themeMode: mode);
+    AppState.sample(clock: () => sampleTime, themeMode: mode);
 
 /// Without this, tests draw every letter as a box.
 Future<void> loadFonts() async {

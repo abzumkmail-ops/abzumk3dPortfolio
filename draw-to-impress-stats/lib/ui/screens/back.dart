@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/catalog.dart';
 import '../../data/models.dart';
-import '../../state.dart';
+import '../scope.dart';
 import '../charts.dart';
 import '../text.dart';
 import '../widgets.dart';
@@ -40,7 +41,7 @@ class _Charts extends StatelessWidget {
       final p = o.latest(metric);
       return ChartCard(
         helpId: id,
-        value: p == null ? null : format(p.value),
+        value: p == null ? missing(o, metric) : format(p.value),
         note: p == null ? null : dateLong(p.time),
         chart: TimeChart(
           kind: kind,
@@ -63,6 +64,8 @@ class _Charts extends StatelessWidget {
           Cell.half(card('d1', 'ForwardD1Retention', one)),
           Cell.half(card('d7', 'ForwardD7Retention', one)),
         ]),
+        SectionTitle(tr('How people find your game')),
+        CardGrid(sectionCells(o, Section.found)),
         SectionTitle(
           tr('Recommended on Home'),
           note: tr('the pale end of a line is not complete yet'),
@@ -80,6 +83,7 @@ class _Charts extends StatelessWidget {
           Cell.half(card('playthrough', 'RFYPlayThroughRate', one)),
           Cell.half(card('bounce60', 'RFYDuration0To60', percent)),
           Cell.half(card('bounce180', 'RFYDuration61To180', percent)),
+          ...sectionCells(o, Section.home),
         ]),
       ],
     );

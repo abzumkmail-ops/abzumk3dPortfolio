@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/catalog.dart';
 import '../../data/models.dart';
-import '../../state.dart';
+import '../scope.dart';
 import '../charts.dart';
 import '../text.dart';
 import '../theme.dart';
@@ -128,7 +129,7 @@ class _OfficialCharts extends StatelessWidget {
       final latest = o.latest(metric);
       return ChartCard(
         helpId: id,
-        value: latest == null ? null : format(latest.value),
+        value: latest == null ? missing(o, metric) : format(latest.value),
         note: latest == null ? null : dateLong(latest.time),
         chart: TimeChart(
           kind: kind,
@@ -145,7 +146,7 @@ class _OfficialCharts extends StatelessWidget {
 
     final fresh = lastOf(o['DailyActiveUsers.new'], range);
     final back = lastOf(o['DailyActiveUsers.returning'], range);
-    String min(double v) => '${v.toStringAsFixed(1)} min';
+    String min(double v) => formatUnit(Unit.minutes, v);
     return CardGrid([
       Cell.half(
         ChartCard(

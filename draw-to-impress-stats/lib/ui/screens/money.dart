@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/models.dart';
-import '../../state.dart';
+import '../scope.dart';
 import '../charts.dart';
 import '../text.dart';
 import '../theme.dart';
@@ -50,12 +50,13 @@ class _Robux extends StatelessWidget {
       o['DailyRevenue'].where((p) => !p.unfinished).toList(),
       7,
     );
-    final buyers = o.latest('PayingUsers'), cvr = o.latest('PayingUsersCVR');
     return CardGrid([
       Cell.half(
         ChartCard(
           helpId: 'robuxtoday',
-          value: hours.isEmpty ? null : 'R\$ ${whole(today)}',
+          value: hours.isEmpty
+              ? missing(o, 'ItemMonetizationRevenue')
+              : 'R\$ ${whole(today)}',
           note: tr('so far, by hour (UTC)'),
           chart: TimeChart(
             color: c.gold,
@@ -77,7 +78,7 @@ class _Robux extends StatelessWidget {
         ChartCard(
           helpId: 'revenue',
           value: week.isEmpty
-              ? null
+              ? missing(o, 'DailyRevenue')
               : 'R\$ ${whole(week.fold(0.0, (a, p) => a + p.value))}',
           note: tr('last 7 finished days together'),
           chart: TimeChart(
@@ -88,28 +89,21 @@ class _Robux extends StatelessWidget {
           ),
         ),
       ),
-      Cell(
-        NumberCard(
-          helpId: 'buyers',
-          value: buyers == null ? tr('no data') : whole(buyers.value),
-          note: buyers == null ? null : dateLong(buyers.time),
-          spark: [for (final p in o['PayingUsers']) p.value],
-          sparkColor: c.gold,
+      for (final (metric, help) in const [
+        ('PayingUsers', 'buyers'),
+        ('PayingUsersCVR', 'cvr'),
+        ('AverageRevenuePerPayingUser', 'arppu'),
+        ('AverageRevenuePerUser', 'arpu'),
+      ])
+        Cell(
+          OfficialCard(o, metric, help, color: c.gold),
+          phone: 1,
+          tablet: 2,
+          desktop: 3,
         ),
-        phone: 1,
-        desktop: 3,
-      ),
-      Cell(
-        NumberCard(
-          helpId: 'cvr',
-          value: cvr == null ? tr('no data') : percent(cvr.value, digits: 1),
-          note: cvr == null ? null : dateLong(cvr.time),
-          spark: [for (final p in o['PayingUsersCVR']) p.value],
-          sparkColor: c.gold,
-        ),
-        phone: 1,
-        desktop: 3,
-      ),
+      Cell.full(SplitCard(o, 'byproduct', color: c.gold)),
+      Cell.half(SplitCard(o, 'moneydevice', color: c.gold)),
+      Cell.half(SplitCard(o, 'moneycountry', color: c.gold)),
     ]);
   }
 }
@@ -125,7 +119,7 @@ class _Bought extends StatelessWidget {
     Cell card(String id, {int wide = 2}) => Cell(
       NumberCard(
         helpId: id,
-        value: whole(g.today[id]),
+        value: g.today == null ? tr('Not loaded') : whole(g.today![id]),
         note: tr('{n} since the start', {'n': whole(g.total[id])}),
         spark: [
           for (final d in g.days)
@@ -151,7 +145,7 @@ class _Bought extends StatelessWidget {
               const CardTitle('sales'),
               if (sales.isEmpty)
                 Text(tr('No sales noticed yet.'), style: nunito(14, c.soft)),
-              for (final s in sales.take(3)) SaleRow(s),
+              for (final s in sales.take(10)) SaleRow(s),
             ],
           ),
         ),

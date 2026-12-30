@@ -35,20 +35,6 @@ void main() {
     expect(find.text('This day is not over yet'), findsOneWidget);
   });
 
-  testWidgets('sale message drops in and goes away', (t) async {
-    t.view.devicePixelRatio = 1;
-    t.view.physicalSize = const Size(1440, 1400);
-    addTearDown(t.view.reset);
-    final state = sampleState()..setPage(6);
-    await t.pumpWidget(StatsApp(state: state));
-    await t.tap(find.text('Show a sample sale'));
-    await t.pump();
-    await t.pump(const Duration(seconds: 1));
-    expect(find.text('Cha-ching! 2 new sales'), findsOneWidget);
-    await t.pumpAndSettle();
-    expect(find.text('Cha-ching! 2 new sales'), findsNothing);
-  });
-
   testWidgets('"?" explains a number and names the source', (t) async {
     final state = sampleState();
     await t.pumpWidget(StatsApp(state: state));
