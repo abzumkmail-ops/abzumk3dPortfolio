@@ -7,7 +7,7 @@ import 'catalog.dart';
 import 'models.dart';
 
 /// What the sample data should pretend.
-enum Scenario { normal, testDone, brokenSource, offline, empty }
+enum Scenario { normal, problem, testDone, brokenSource, offline, empty }
 
 Dashboard sampleDashboard(DateTime nowUtc, Scenario scenario) {
   final now = nowUtc.toUtc();
@@ -85,7 +85,7 @@ Dashboard sampleDashboard(DateTime nowUtc, Scenario scenario) {
     dislikes: 9,
   );
   const servers = LiveServers([8, 8, 7, 6, 5, 3]);
-  final official = _official(today, now);
+  final official = _official(today, now, problem: scenario == Scenario.problem);
   final sales = [
     Sale(SaleKind.moreTime, 1, now.subtract(const Duration(minutes: 6))),
     Sale(SaleKind.pass, 1, now.subtract(const Duration(minutes: 24))),
@@ -93,14 +93,23 @@ Dashboard sampleDashboard(DateTime nowUtc, Scenario scenario) {
     Sale(SaleKind.moreTime, 1, now.subtract(const Duration(minutes: 98))),
   ];
 
+  final crowd = [
+    for (var i = 288; i >= 0; i--)
+      Point(
+        now.subtract(Duration(minutes: 5 * i)),
+        (24 + 13 * sin((288 - i) / 288 * 2 * pi - 1.4) + i % 5).roundToDouble(),
+      ),
+  ];
+
   switch (scenario) {
-    case Scenario.normal || Scenario.testDone:
+    case Scenario.normal || Scenario.testDone || Scenario.problem:
       return Dashboard(
         game: game,
         live: Loaded(value: servers, at: now),
         public: Loaded(value: public, at: now),
         official: Loaded(value: official, at: now),
         sales: sales,
+        crowd: crowd,
       );
     case Scenario.brokenSource:
       return Dashboard(
@@ -180,7 +189,7 @@ Map<String, num> _loadingTest({required bool done}) {
   };
 }
 
-Official _official(DateTime today, DateTime now) {
+Official _official(DateTime today, DateTime now, {bool problem = false}) {
   List<Point> daily(
     int seed,
     double from,
@@ -209,6 +218,8 @@ Official _official(DateTime today, DateTime now) {
     Unit.seconds: 260.0,
     Unit.robux: 61.0,
     Unit.days: 1.4,
+    Unit.millis: 9.0,
+    Unit.megabytes: 1450.0,
   };
   return Official(
     series: {
@@ -267,10 +278,56 @@ Official _official(DateTime today, DateTime now) {
       FunnelStep('Voted', 7710),
       FunnelStep('Saw the results', 7290),
     ],
+    now: {
+      for (final (i, (name, usual)) in const [
+        ('ClientCrashRate15m', .008),
+        ('ClientCrashCount', 1.0),
+        ('ServerCrashCount', 0.0),
+        ('ClientFpsAvg', 56.0),
+        ('ServerFrameRateAvg', 59.0),
+        ('OomUnexpectedExits', 1.0),
+        ('ClientMemoryUsagePercentageAvg', .54),
+        ('PeakConcurrentPlayers', 24.0),
+      ].indexed)
+        name: () {
+          final rnd = Random(70 + i);
+          final end = now.subtract(Duration(minutes: now.minute % 30));
+          final whole = metricNamed(name).week == Week.sum;
+          return [
+            for (var h = 94; h >= 0; h--)
+              Point(end.subtract(Duration(minutes: 30 * h)), () {
+                final trouble =
+                    problem && h < 5 && name.startsWith('ClientCrash');
+                final v =
+                    usual * (trouble ? 9 : 1) * (.9 + rnd.nextDouble() * .2);
+                return whole ? (v * rnd.nextInt(3)).roundToDouble() : v;
+              }(), unfinished: h == 0),
+          ];
+        }(),
+    },
+    weeks: {
+      for (final m in metrics)
+        if (m.week == Week.ask)
+          m.name: [
+            for (var w = 0; w < 4; w++)
+              WeekValue(
+                today.subtract(Duration(days: 8 + 7 * w)),
+                today.subtract(Duration(days: 1 + 7 * w)),
+                m.name == 'DailyActiveUsers'
+                    ? 3820 - 290.0 * w
+                    : middle[m.unit]! * (1 - w * .04),
+              ),
+          ],
+    },
+    comeback: const [
+      FunnelStep('1', .078), FunnelStep('2', .046), FunnelStep('3', .034), //
+      FunnelStep('4', .027), FunnelStep('5', .022), FunnelStep('6', .018), //
+      FunnelStep('7', .016),
+    ],
     splits: {
-      for (final s in splits)
-        s.id: [
-          for (final (i, name) in _groupNames[s.id]!.indexed)
+      for (final MapEntry(key: id, value: names) in _groupNames.entries)
+        id: [
+          for (final (i, name) in names.indexed)
             FunnelStep(name, 5200 ~/ (i + 1.4)),
         ],
     },
@@ -295,4 +352,9 @@ const _groupNames = {
   'byfirststay': ['0 to 1 min', '1 to 3 min', '3 to 10 min', 'over 10 min'],
   'moneydevice': _devices,
   'moneycountry': _countries,
+  'crashdevice': _devices,
+  'bylanguage': ['Language A', 'Language B', 'Language C'],
+  'bysystem': ['Android', 'iOS', 'Windows', 'macOS'],
+  'moneysource': ['Products', 'Passes', 'Private servers'],
+  'events': ['BroughtBack', 'Event B', 'Event C'],
 };

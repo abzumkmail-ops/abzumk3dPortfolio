@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../config.dart';
+import 'motion.dart';
 import 'scope.dart';
 import 'screens/back.dart';
 import 'screens/days.dart';
@@ -11,6 +12,7 @@ import 'screens/loading_test.dart';
 import 'screens/money.dart';
 import 'screens/players.dart';
 import 'screens/settings.dart';
+import 'screens/stats.dart';
 import 'text.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -24,13 +26,14 @@ class _Page {
 
 const _pages = [
   _Page('Live', Icons.sensors_rounded, LiveScreen()),
-  _Page('Days', Icons.bar_chart_rounded, DaysScreen()),
+  _Page('Stats', Icons.insights_rounded, StatsScreen()),
   _Page('Money', Icons.paid_rounded, MoneyScreen()),
+  _Page('Days', Icons.bar_chart_rounded, DaysScreen()),
   _Page('Funnel', Icons.filter_alt_rounded, FunnelScreen()),
   _Page('Test', Icons.science_rounded, LoadingTestScreen()),
   _Page('Coming back', Icons.replay_rounded, BackScreen()),
   _Page('Players', Icons.groups_rounded, PlayersScreen()),
-  _Page('Health', Icons.monitor_heart_rounded, HealthScreen()),
+  _Page('Stability', Icons.monitor_heart_rounded, HealthScreen()),
   _Page('Settings', Icons.settings_rounded, SettingsScreen()),
 ];
 
@@ -44,10 +47,7 @@ class Shell extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final width = MediaQuery.sizeOf(context).width;
-    final page = KeyedSubtree(
-      key: ValueKey(state.page),
-      child: _pages[state.page].screen,
-    );
+    final page = PageGlide(page: state.page, child: _pages[state.page].screen);
     final phone = width < 720;
     return Scaffold(
       body: SafeArea(
@@ -92,6 +92,7 @@ class _SampleStrip extends StatelessWidget {
 
 class _PhoneBar extends StatelessWidget {
   const _PhoneBar();
+  static const _pill = Size(58, 33);
 
   @override
   Widget build(BuildContext context) {
@@ -103,26 +104,27 @@ class _PhoneBar extends StatelessWidget {
             button: true,
             selected: on,
             child: InkResponse(
-              onTap: tap,
+              onTap: () {
+                tick();
+                tap();
+              },
+              radius: 40,
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: on ? c.pink : c.pink.withValues(alpha: 0),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Icon(
-                        icon,
-                        size: 23,
-                        color: on ? c.onAccent : c.soft,
+                    SizedBox(
+                      height: _pill.height,
+                      child: AnimatedScale(
+                        scale: on ? 1.08 : 1,
+                        duration: const Duration(milliseconds: 320),
+                        curve: Curves.easeOutBack,
+                        child: Icon(
+                          icon,
+                          size: 23,
+                          color: on ? c.onAccent : c.soft,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -149,20 +151,32 @@ class _PhoneBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Row(
+        child: Stack(
           children: [
-            for (var i = 0; i < _onPhoneBar; i++)
-              item(
-                tr(_pages[i].name),
-                _pages[i].icon,
-                state.page == i,
-                () => state.setPage(i),
+            Positioned.fill(
+              child: SlidingPill(
+                index: state.page.clamp(0, _onPhoneBar),
+                count: _onPhoneBar + 1,
+                size: _pill,
+                top: 8,
               ),
-            item(
-              tr('More'),
-              Icons.more_horiz_rounded,
-              state.page >= _onPhoneBar,
-              () => _more(context, state),
+            ),
+            Row(
+              children: [
+                for (var i = 0; i < _onPhoneBar; i++)
+                  item(
+                    tr(_pages[i].name),
+                    _pages[i].icon,
+                    state.page == i,
+                    () => state.setPage(i),
+                  ),
+                item(
+                  tr('More'),
+                  Icons.more_horiz_rounded,
+                  state.page >= _onPhoneBar,
+                  () => _more(context, state),
+                ),
+              ],
             ),
           ],
         ),
@@ -189,6 +203,7 @@ class _PhoneBar extends StatelessWidget {
                 color: context.c.soft,
               ),
               onTap: () {
+                tick();
                 Navigator.pop(context);
                 state.setPage(i);
               },
@@ -239,9 +254,13 @@ class _SideBar extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Tooltip(
                   message: narrow ? tr(p.name) : '',
-                  child: Material(
-                    color: state.page == i ? c.pink : c.bg,
-                    borderRadius: BorderRadius.circular(16),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    decoration: BoxDecoration(
+                      color: c.pink.withValues(alpha: state.page == i ? 1 : 0),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(16),
                       onTap: () => state.setPage(i),

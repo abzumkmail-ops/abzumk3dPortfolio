@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'motion.dart';
 import 'text.dart';
 import 'theme.dart';
 
@@ -70,8 +71,41 @@ class TimeChart extends StatefulWidget {
   State<TimeChart> createState() => _TimeChartState();
 }
 
-class _TimeChartState extends State<TimeChart> {
+class _TimeChartState extends State<TimeChart>
+    with SingleTickerProviderStateMixin {
   int? _active;
+
+  /// Draws the chart: bars grow, lines run from left to right.
+  late final _grow = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _grow.value = 1;
+    } else if (_grow.value == 0) {
+      _grow.forward();
+    }
+  }
+
+  @override
+  void didUpdateWidget(TimeChart old) {
+    super.didUpdateWidget(old);
+    // The first numbers have arrived, or another range was chosen.
+    if (old.slots.length != widget.slots.length &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      _grow.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _grow.dispose();
+    super.dispose();
+  }
 
   int? _slotAt(Offset p) {
     final box = context.findRenderObject()! as RenderBox;
@@ -81,8 +115,10 @@ class _TimeChartState extends State<TimeChart> {
     return i.clamp(0, widget.slots.length - 1);
   }
 
-  void _show(int? i) {
-    if (i != _active) setState(() => _active = i);
+  void _show(int? i, {bool finger = false}) {
+    if (i == _active) return;
+    if (finger && i != null) tick();
+    setState(() => _active = i);
   }
 
   @override
@@ -119,10 +155,12 @@ class _TimeChartState extends State<TimeChart> {
             _show(i);
             if (i != null) widget.onTap?.call(i);
           },
-          onHorizontalDragUpdate: (d) => _show(_slotAt(d.localPosition)),
+          onHorizontalDragUpdate: (d) =>
+              _show(_slotAt(d.localPosition), finger: true),
           child: CustomPaint(
             size: Size(double.infinity, widget.height),
             painter: _ChartPainter(
+              grow: _grow,
               widget: widget,
               active: _active,
               c: c,
@@ -138,13 +176,15 @@ class _TimeChartState extends State<TimeChart> {
 
 class _ChartPainter extends CustomPainter {
   _ChartPainter({
+    required this.grow,
     required this.widget,
     required this.active,
     required this.c,
     required this.color,
     required this.second,
-  });
+  }) : super(repaint: grow);
 
+  final Animation<double> grow;
   final TimeChart widget;
   final int? active;
   final Palette c;
@@ -269,6 +309,12 @@ class _ChartPainter extends CustomPainter {
       final v = s.value;
       if (v == null || v + s.second <= 0) continue;
       final alpha = s.unfinished ? .42 : 1.0;
+      // Each bar starts a little after the one before.
+      final late = slots.length < 2 ? 0.0 : i / (slots.length - 1) * .45;
+      final t = Curves.easeOutCubic.transform(
+        ((grow.value - late) / .55).clamp(0.0, 1.0),
+      );
+      if (t == 0) continue;
       void bar(double from, double to, Color col, {required bool round}) {
         if (to <= from) return;
         final bottomGap = from > 0 ? 2.0 : 0.0;
@@ -285,8 +331,8 @@ class _ChartPainter extends CustomPainter {
         );
       }
 
-      bar(0, v, color, round: s.second <= 0);
-      bar(v, v + s.second, second, round: true);
+      bar(0, v * t, color, round: s.second <= 0);
+      bar(v * t, (v + s.second) * t, second, round: true);
     }
   }
 
@@ -319,6 +365,12 @@ class _ChartPainter extends CustomPainter {
     }
     if (first == null || lastSolid == null) return;
 
+    canvas.save();
+    final t = Curves.easeInOutCubic.transform(grow.value);
+    canvas.clipRect(
+      Rect.fromLTRB(0, 0, plot.left + (plot.width + 2) * t, plot.bottom + 4),
+    );
+
     canvas.drawPath(
       Path.from(path)
         ..lineTo(lastSolid.dx, plot.bottom)
@@ -339,13 +391,14 @@ class _ChartPainter extends CustomPainter {
       ..color = color.withValues(alpha: alpha);
     canvas.drawPath(late, stroke(.42));
     canvas.drawPath(path, stroke(1));
+    canvas.restore();
 
     void dot(Offset p) {
       canvas.drawCircle(p, 6, Paint()..color = c.card);
       canvas.drawCircle(p, 4, Paint()..color = color);
     }
 
-    dot(lastSolid);
+    if (t == 1) dot(lastSolid);
     if (active case final i? when slots[i].value != null) {
       dot(Offset(x(i), y(slots[i].value!)));
     }
@@ -421,21 +474,30 @@ class Sparkline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: CustomPaint(
-      size: Size(double.infinity, height),
-      painter: _SparkPainter(values, color ?? context.c.pink),
+    child: TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 900),
+      curve: Curves.easeInOutCubic,
+      builder: (_, t, _) => CustomPaint(
+        size: Size(double.infinity, height),
+        painter: _SparkPainter(values, color ?? context.c.pink, t),
+      ),
     ),
   );
 }
 
 class _SparkPainter extends CustomPainter {
-  _SparkPainter(this.values, this.color);
+  _SparkPainter(this.values, this.color, this.shown);
+  final double shown;
   final List<double> values;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (values.length < 2) return;
+    canvas.clipRect(Rect.fromLTWH(0, 0, size.width * shown, size.height));
     final low = values.reduce(min), high = values.reduce(max);
     final range = high == low ? 1 : high - low;
     final path = Path();
@@ -459,5 +521,5 @@ class _SparkPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SparkPainter old) =>
-      old.values != values || old.color != color;
+      old.values != values || old.color != color || old.shown != shown;
 }

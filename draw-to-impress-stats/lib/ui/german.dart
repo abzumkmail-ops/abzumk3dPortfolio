@@ -334,7 +334,7 @@ const Map<String, String> german = {
   'Robux today': 'Robux heute',
   'What players spent in your game today, hour by hour.':
       'Was Spieler heute in deinem Spiel ausgegeben haben, Stunde für Stunde.',
-  'Robux per day': 'Robux pro Tag',
+  'Robux': 'Robux',
   'The Robux your game made on each day.':
       'Die Robux, die dein Spiel an jedem Tag verdient hat.',
   'Buyers': 'Käufer',
@@ -343,10 +343,10 @@ const Map<String, String> german = {
   'Share of buyers': 'Anteil der Käufer',
   'Of 100 players, how many bought something.':
       'Wie viele von 100 Spielern etwas gekauft haben.',
-  'Back the next day': 'Am nächsten Tag zurück',
+  'D1: back the next day': 'D1: am nächsten Tag zurück',
   'Of 100 new players, how many came back one day later.':
       'Wie viele von 100 neuen Spielern einen Tag später wiederkamen.',
-  'Back after a week': 'Nach einer Woche zurück',
+  'D7: back after a week': 'D7: nach einer Woche zurück',
   'Of 100 new players, how many came back seven days later.':
       'Wie viele von 100 neuen Spielern sieben Tage später wiederkamen.',
   'People who saw your game': 'Leute, die dein Spiel sahen',
@@ -358,7 +358,6 @@ const Map<String, String> german = {
   'Of 100 first plays from Home, how many ended within 60 seconds. Lower is better.': 'Wie viele von 100 ersten Spielen von der Startseite in 60 Sekunden zu Ende waren. Weniger ist besser.',
   'Left after 1 to 3 minutes': 'Nach 1 bis 3 Minuten weg',
   'Of 100 first plays from Home, how many ended between 61 and 180 seconds. Lower is better.': 'Wie viele von 100 ersten Spielen von der Startseite nach 61 bis 180 Sekunden zu Ende waren. Weniger ist besser.',
-  'Players per day': 'Spieler pro Tag',
   'How many different people played that day, split into new and returning.': 'Wie viele verschiedene Leute an dem Tag gespielt haben, geteilt in neu und wiedergekommen.',
   'Most players at once': 'Meiste Spieler gleichzeitig',
   'The highest number of players at the same time, counted by Roblox.':
@@ -366,7 +365,7 @@ const Map<String, String> german = {
   'Time per visit': 'Zeit pro Besuch',
   'How long one visit lasts on average, counted by Roblox.':
       'Wie lange ein Besuch im Schnitt dauert, von Roblox gezählt.',
-  'Time per player': 'Zeit pro Spieler',
+  'Average playtime': 'Durchschnittliche Spielzeit',
   'How many minutes one player plays per day, all visits together.':
       'Wie viele Minuten ein Spieler am Tag spielt, alle Besuche zusammen.',
   'Crashes': 'Abstürze',
@@ -391,7 +390,7 @@ const Map<String, String> german = {
   'Visits, by Roblox': 'Besuche laut Roblox',
   'How often somebody joined, counted by Roblox.':
       'Wie oft jemand beigetreten ist, von Roblox gezählt.',
-  'Back after a month': 'Nach einem Monat zurück',
+  'D30: back after a month': 'D30: nach einem Monat zurück',
   'Of 100 new players, how many came back 30 days later. This needs a game that is at least a month old.': 'Wie viele von 100 neuen Spielern 30 Tage später wiederkamen. Dafür muss das Spiel mindestens einen Monat alt sein.',
   'Opened your game page': 'Spielseite geöffnet',
   'How many people opened the page of your game.':
@@ -419,7 +418,7 @@ const Map<String, String> german = {
   'Number of crashes': 'Anzahl der Abstürze',
   'How often the game closed by itself for players.':
       'Wie oft das Spiel bei Spielern von selbst zuging.',
-  'Memory full': 'Speicher voll',
+  'Out of memory': 'Speicher voll',
   'How often the game closed because a device had no memory left.':
       'Wie oft das Spiel zuging, weil ein Gerät keinen Speicher mehr hatte.',
   'Slow devices': 'Langsame Geräte',
@@ -467,4 +466,153 @@ const Map<String, String> german = {
   'Since the start': 'Seit dem Start',
   'Everything your own counters collected since the first day.':
       'Alles, was deine eigenen Zähler seit dem ersten Tag gesammelt haben.',
+  'The last 24 hours': 'Die letzten 24 Stunden',
+  'How many players were in your game at the same time.':
+      'Wie viele Spieler gleichzeitig in deinem Spiel waren.',
+  'Stability': 'Stabilität',
+  'Looks at crashes, speed and memory of the last two hours and compares them with what is normal for your game. Yellow means keep an eye on it, red means do something.': 'Schaut auf Abstürze, Tempo und Speicher der letzten zwei Stunden und vergleicht sie mit dem, was für dein Spiel normal ist. Gelb heißt: im Auge behalten. Rot heißt: etwas tun.',
+  'Since yesterday': 'Was sich geändert hat',
+  'The last finished day compared with the day before. The biggest changes come first. Very small numbers are left out, because there one player already looks like a lot.': 'Der letzte fertige Tag im Vergleich zum Tag davor. Die größten Änderungen stehen oben. Sehr kleine Zahlen fehlen, weil dort schon ein Spieler nach viel aussieht.',
+  'Coming back, day by day': 'Rückkehr, Tag für Tag',
+  'Of 100 new players, how many are back after 1, 2, 3 and more days.': 'Wie viele von 100 neuen Spielern nach 1, 2, 3 und mehr Tagen wieder da sind.',
+  'Saw it and played for real': 'Gesehen und richtig gespielt',
+  'Of 100 people who saw your game, how many had a good play.': 'Wie viele von 100 Leuten, die dein Spiel gesehen haben, richtig gespielt haben.',
+  'Play time, days 2 to 7': 'Spielzeit, Tag 2 bis 7',
+  'How long a player from Home plays in days 2 to 7, all together.': 'Wie lange ein Spieler von der Startseite an Tag 2 bis 7 zusammen spielt.',
+  'Play time, days 8 to 28': 'Spielzeit, Tag 8 bis 28',
+  'How long a player from Home plays in days 8 to 28, all together.': 'Wie lange ein Spieler von der Startseite an Tag 8 bis 28 zusammen spielt.',
+  'Play days, days 8 to 28': 'Spieltage, Tag 8 bis 28',
+  'On how many days a player from Home plays in days 8 to 28.': 'An wie vielen Tagen ein Spieler von der Startseite an Tag 8 bis 28 spielt.',
+  'With friends, days 2 to 7': 'Mit Freunden, Tag 2 bis 7',
+  'On how many of these days a player from Home plays with friends on purpose.': 'An wie vielen dieser Tage ein Spieler von der Startseite absichtlich mit Freunden spielt.',
+  'With friends, days 8 to 28': 'Mit Freunden, Tag 8 bis 28',
+  'Good plays, first day': 'Gute Besuche, erster Tag',
+  'How many good plays one player from Home has on the first day.': 'Wie viele gute Besuche ein Spieler von der Startseite am ersten Tag hat.',
+  'Good plays, days 2 to 7': 'Gute Besuche, Tag 2 bis 7',
+  'How many good plays one player from Home has in these days.': 'Wie viele gute Besuche ein Spieler von der Startseite an diesen Tagen hat.',
+  'Good plays, days 8 to 28': 'Gute Besuche, Tag 8 bis 28',
+  'Buying days, first day': 'Kauftage, erster Tag',
+  'How often a player from Home buys something on the first day.':
+      'Wie oft ein Spieler von der Startseite am ersten Tag etwas kauft.',
+  'Buying days, days 2 to 7': 'Kauftage, Tag 2 bis 7',
+  'On how many of these days a player from Home buys something.':
+      'An wie vielen dieser Tage ein Spieler von der Startseite etwas kauft.',
+  'Buying days, days 8 to 28': 'Kauftage, Tag 8 bis 28',
+  'Robux, first day': 'Robux, erster Tag',
+  'How much one player from Home spends on the first day.':
+      'Wie viel ein Spieler von der Startseite am ersten Tag ausgibt.',
+  'Robux, days 2 to 7': 'Robux, Tag 2 bis 7',
+  'How much one player from Home spends in these days.':
+      'Wie viel ein Spieler von der Startseite an diesen Tagen ausgibt.',
+  'Robux, days 8 to 28': 'Robux, Tag 8 bis 28',
+  'Normal devices': 'Normale Geräte',
+  'Pictures per second in the middle: half of the players see more, half see fewer.': 'Bilder pro Sekunde in der Mitte: Die Hälfte der Spieler sieht mehr, die andere weniger.',
+  'Fast devices': 'Schnelle Geräte',
+  'Pictures per second on fast devices: 1 of 10 players sees even more.': 'Bilder pro Sekunde auf schnellen Geräten: 1 von 10 Spielern sieht noch mehr.',
+  'Slowest servers': 'Langsamste Server',
+  'The speed of the slowest servers: 1 of 10 is even slower. 60 is the best.': 'Das Tempo der langsamsten Server: 1 von 10 ist noch langsamer. 60 ist am besten.',
+  'Work for the device': 'Arbeit für das Gerät',
+  'How long a device needs for one picture. Below 16 ms is good.':
+      'Wie lange ein Gerät für ein Bild braucht. Unter 16 ms ist gut.',
+  'Work for the server': 'Arbeit für den Server',
+  'How long a server needs for one step. Below 16 ms is good.':
+      'Wie lange ein Server für einen Schritt braucht. Unter 16 ms ist gut.',
+  'Memory on devices': 'Speicher auf Geräten',
+  'How much memory your game needs on a device.':
+      'Wie viel Speicher dein Spiel auf einem Gerät braucht.',
+  'Memory used': 'Speicher belegt',
+  'How much of the memory of a device your game uses. Near 100% it crashes.': 'Wie viel vom Speicher eines Geräts dein Spiel benutzt. Nahe 100% stürzt es ab.',
+  'Memory on servers': 'Speicher auf Servern',
+  'How much memory a server needs. If it only ever grows, something is not cleaned up.': 'Wie viel Speicher ein Server braucht. Wächst er immer nur, wird etwas nicht aufgeräumt.',
+  'Fullest servers': 'Vollste Server',
+  'The memory of the fullest servers: 1 of 10 needs even more.':
+      'Der Speicher der vollsten Server: 1 von 10 braucht noch mehr.',
+  'Visit length, average': 'Besuchslänge, Schnitt',
+  'How long one visit lasts on average, measured by the servers.':
+      'Wie lange ein Besuch im Schnitt dauert, gemessen von den Servern.',
+  'Short visits': 'Kurze Besuche',
+  '1 of 10 visits is even shorter than this.':
+      '1 von 10 Besuchen ist noch kürzer.',
+  'Long visits': 'Lange Besuche',
+  '1 of 10 visits is even longer than this.':
+      '1 von 10 Besuchen ist noch länger.',
+  'Reporting players': 'Spieler, die melden',
+  'How many players reported something, for every 1,000 hours played.':
+      'Wie viele Spieler etwas gemeldet haben, pro 1.000 gespielte Stunden.',
+  'Languages': 'Sprachen',
+  'Which language your players use, last 28 days.':
+      'Welche Sprache deine Spieler benutzen, letzte 28 Tage.',
+  'Systems': 'Systeme',
+  'Android, iOS, Windows and so on, last 28 days.':
+      'Android, iOS, Windows und so weiter, letzte 28 Tage.',
+  'Robux by kind': 'Robux nach Art',
+  'Where your Robux come from, last 28 days.':
+      'Woher deine Robux kommen, letzte 28 Tage.',
+  'Crashes by device': 'Abstürze nach Gerät',
+  'On which devices the game crashes, last 28 days.':
+      'Auf welchen Geräten das Spiel abstürzt, letzte 28 Tage.',
+  'Your own events': 'Deine eigenen Ereignisse',
+  'Everything your game reports to Roblox itself, last 28 days.':
+      'Alles, was dein Spiel selbst an Roblox meldet, letzte 28 Tage.',
+  '{n} players': '{n} Spieler',
+  '{n} sales today': '{n} Verkäufe heute',
+  'checked {t}': 'geprüft {t}',
+  'Watcher, always silent': 'Wächter, immer lautlos',
+  'Watching your game': 'Passt auf dein Spiel auf',
+  'Looks for new sales every minute': 'Schaut jede Minute nach Verkäufen',
+  'Half hours': 'Halbe Stunden',
+  'Daily': 'Täglich',
+  'Weekly': 'Wöchentlich',
+  'Highest': 'Höchster',
+  'Average': 'Schnitt',
+  'Lowest': 'Niedrigster',
+  'only {n} days': 'nur {n} Tage',
+  'Stats': 'Zahlen',
+  'Tap a number to see everything about it':
+      'Tippe auf eine Zahl, um alles dazu zu sehen',
+  'All numbers': 'Alle Zahlen',
+  'All': 'Alle',
+  'Getting the numbers, {n} to go': 'Hole die Zahlen, noch {n}',
+  'Watcher': 'Wächter',
+  'On the PC the app looks for sales every minute as long as it is open. A small window is enough.': 'Am PC schaut die App jede Minute nach Verkäufen, solange sie offen ist. Ein kleines Fenster reicht.',
+  'Looks for new sales every minute, also when the app is closed. Android shows a small silent message for it.': 'Schaut jede Minute nach neuen Verkäufen, auch wenn die App zu ist. Android zeigt dafür eine kleine, lautlose Meldung.',
+  'Always watch': 'Immer aufpassen',
+  'The watcher is not running': 'Der Wächter läuft nicht',
+  'Android may put the watcher to sleep':
+      'Android darf den Wächter schlafen legen',
+  'The watcher is running': 'Der Wächter läuft',
+  'Runs, last look {x}': 'Läuft, letzter Blick {x}',
+  'Never put it to sleep': 'Nie schlafen legen',
+  'Still too late? Some phones, for example Samsung and Xiaomi, have an own battery list. Set this app to "Not restricted" there.': 'Immer noch zu spät? Manche Handys, zum Beispiel von Samsung und Xiaomi, haben eine eigene Akku-Liste. Stell diese App dort auf „Nicht eingeschränkt“.',
+  'Your game saves its counters about every 2 minutes. So a message comes about 1 to 3 minutes after the sale.': 'Dein Spiel speichert seine Zähler etwa alle 2 Minuten. Darum kommt eine Meldung etwa 1 bis 3 Minuten nach dem Verkauf.',
+  'Day {n}': 'Tag {n}',
+  'Your game runs well': 'Dein Spiel läuft gut',
+  'Keep an eye on it': 'Behalte es im Auge',
+  'Your game has a problem': 'Dein Spiel hat ein Problem',
+  'Measured until {t}': 'Gemessen bis {t}',
+  'Old numbers, measured until {t}': 'Alte Zahlen, gemessen bis {t}',
+  'Players fell from {a} to {b} in half an hour':
+      'Spieler fielen in einer halben Stunde von {a} auf {b}',
+  'Unusual on the last finished day': 'Ungewöhnlich am letzten fertigen Tag',
+  '{x}: {a}, normal is {b}': '{x}: {a}, normal ist {b}',
+  'good': 'gut',
+  'watch': 'aufpassen',
+  'bad': 'schlecht',
+  'Nothing': 'Nichts',
+  'This needs two finished days with enough players.':
+      'Dafür braucht es zwei fertige Tage mit genug Spielern.',
+  'Went up': 'Hoch gegangen',
+  'Went down': 'Runter gegangen',
+  'Show less': 'Weniger zeigen',
+  'Show all {n}': 'Alle {n} zeigen',
+  'The app is still collecting this': 'Die App sammelt das noch',
+  'The last 48 hours, every half hour':
+      'Die letzten 48 Stunden, jede halbe Stunde',
+  'at {t}': 'um {t}',
+  'Found': 'Gefunden',
+  'Home': 'Startseite',
+  'Technical': 'Technik',
+  'the last 7 finished days': 'die letzten 7 fertigen Tage',
+  'the last finished day': 'der letzte fertige Tag',
+  '{a} to {b}': '{a} auf {b}',
 };

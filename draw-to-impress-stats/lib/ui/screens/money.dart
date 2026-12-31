@@ -101,7 +101,8 @@ class _Robux extends StatelessWidget {
           tablet: 2,
           desktop: 3,
         ),
-      Cell.full(SplitCard(o, 'byproduct', color: c.gold)),
+      Cell.half(SplitCard(o, 'byproduct', color: c.gold)),
+      Cell.half(SplitCard(o, 'moneysource', color: c.gold)),
       Cell.half(SplitCard(o, 'moneydevice', color: c.gold)),
       Cell.half(SplitCard(o, 'moneycountry', color: c.gold)),
     ]);

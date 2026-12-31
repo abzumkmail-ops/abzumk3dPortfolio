@@ -2,6 +2,7 @@ import 'package:dti_stats/config.dart';
 import 'package:dti_stats/data/logic.dart';
 import 'package:dti_stats/data/models.dart';
 import 'package:dti_stats/ui/text.dart';
+import 'package:dti_stats/data/catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Counters groups(int nA, int nB, {required int a, required int b}) => Counters({
@@ -96,5 +97,136 @@ void main() {
     expect(compact(2.5), '2.5');
     expect(duration(432), '7m 12s');
     expect(duration(353100), '98h 5m');
+  });
+
+  group('stability', () {
+    final end = DateTime.utc(2026, 12, 31, 12);
+    Dashboard game(Map<String, List<double>> now, {int playing = 30}) =>
+        Dashboard(
+          game: const Loaded(),
+          live: const Loaded(),
+          public: Loaded(
+            value: PublicNumbers(
+              playing: playing,
+              visits: 0,
+              favorites: 0,
+              likes: 0,
+              dislikes: 0,
+            ),
+            at: end,
+          ),
+          official: Loaded(
+            value: Official(
+              series: const {},
+              roundFlow: const [],
+              benchmarks: const {},
+              now: {
+                for (final e in now.entries)
+                  e.key: [
+                    for (final (i, v) in e.value.indexed)
+                      Point(
+                        end.subtract(
+                          Duration(minutes: 30 * (e.value.length - i)),
+                        ),
+                        v,
+                      ),
+                  ],
+              },
+            ),
+          ),
+          sales: const [],
+          crowd: [Point(end.subtract(const Duration(minutes: 20)), 30)],
+        );
+    List<double> run(double before, double now) => [
+      for (var i = 0; i < 20; i++) before,
+      for (var i = 0; i < 4; i++) now,
+    ];
+
+    test('no data is no "all good"', () {
+      expect(stabilityOf(game({})).level, isNull);
+    });
+    test('normal, slow and crashing', () {
+      expect(
+        stabilityOf(game({'ClientCrashRate15m': run(.01, .01)})).level,
+        Level.good,
+      );
+      expect(
+        stabilityOf(game({'ClientFpsAvg': run(55, 35)})).level,
+        Level.watch,
+      );
+      final s = stabilityOf(
+        game({
+          'ClientCrashRate15m': run(.01, .09),
+          'ClientCrashCount': run(1, 6),
+        }),
+      );
+      expect(s.level, Level.bad);
+      expect(s.at, end);
+    });
+    test('two crashes are no alarm', () {
+      final s = stabilityOf(
+        game({
+          'ClientCrashRate15m': run(0, .2),
+          'ClientCrashCount': [...run(0, 0), 2],
+        }),
+      );
+      expect(s.level, Level.good);
+    });
+    test('half of the players gone', () {
+      expect(stabilityOf(game({}, playing: 12)).playerDrop, (30, 12));
+      expect(stabilityOf(game({}, playing: 20)).playerDrop, isNull);
+    });
+  });
+
+  test('up and down: finished days only, no tiny numbers', () {
+    Counters day(int d, Map<String, num> v, {bool open = false}) =>
+        Counters(v, day: DateTime.utc(2026, 12, d), unfinished: open);
+    final moves = movesOf(
+      Dashboard(
+        game: Loaded(
+          value: GameStats(
+            total: const Counters({}),
+            days: [
+              day(27, {'visits': 100, 'rounds': 80}),
+              day(28, {'visits': 100, 'rounds': 80}),
+              day(29, {'visits': 100, 'rounds': 80, 'passes': 1}),
+              day(30, {'visits': 150, 'rounds': 30, 'passes': 6}),
+              day(31, {'visits': 1}, open: true),
+            ],
+            today: null,
+            yesterdaySameTime: null,
+          ),
+        ),
+        live: const Loaded(),
+        public: const Loaded(),
+        official: const Loaded(),
+        sales: const [],
+      ),
+    );
+    expect([for (final m in moves) m.help], ['rounds', 'visits']);
+    expect(moves.last.change, 50);
+    expect(moves.first.isStrange, isTrue);
+    expect(moves.last.isStrange, isFalse);
+  });
+
+  test('weeks: full weeks are compared, a short one is not', () {
+    final m = metricNamed('DailyRevenue');
+    Official o(int days) => Official(
+      series: {
+        m.name: [
+          for (var i = 0; i < days; i++)
+            Point(DateTime.utc(2026, 12, 1 + i), i < days - 7 ? 10 : 20),
+          Point(DateTime.utc(2026, 12, 1 + days), 1, unfinished: true),
+        ],
+      },
+      roundFlow: const [],
+      benchmarks: const {},
+    );
+    final two = weeksOf(o(14), m);
+    expect([for (final w in two) w.value], [140, 70]);
+    expect(weekChange(two), 100);
+    final short = weeksOf(o(10), m);
+    expect(short.last.days, 3);
+    expect(weekChange(short), isNull);
   });
 }

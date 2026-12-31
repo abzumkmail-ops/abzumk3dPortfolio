@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog.dart';
+import '../data/logic.dart' show dayChange;
 import '../data/models.dart';
 import '../data/roblox_api.dart' show Problem;
 import 'scope.dart';
 import 'charts.dart';
+import 'detail.dart';
+import 'motion.dart';
 import 'text.dart';
 import 'theme.dart';
 
@@ -17,6 +20,9 @@ class Cell {
   const Cell.small(this.child) : phone = 1, tablet = 1, desktop = 1;
   const Cell.half(this.child) : phone = 2, tablet = 2, desktop = 3;
   const Cell.full(this.child) : phone = 2, tablet = 4, desktop = 6;
+
+  /// Always alone in its row, so nothing has to have the same height.
+  bool get isAlone => phone == 2 && tablet == 4 && desktop == 6;
   final Widget child;
   final int phone, tablet, desktop;
 }
@@ -50,15 +56,20 @@ class CardGrid extends StatelessWidget {
           for (final (i, row) in rows.indexed)
             Padding(
               padding: EdgeInsets.only(top: i == 0 ? 0 : gap),
-              child: IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: gap,
-                  children: [
-                    for (final cell in row)
-                      Expanded(flex: span(cell), child: cell.child),
-                  ],
-                ),
+              child: Appear(
+                order: i,
+                child: row.first.isAlone
+                    ? SizedBox(width: double.infinity, child: row.single.child)
+                    : IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: gap,
+                          children: [
+                            for (final cell in row)
+                              Expanded(flex: span(cell), child: cell.child),
+                          ],
+                        ),
+                      ),
               ),
             ),
         ],
@@ -91,7 +102,9 @@ class PageBody extends StatelessWidget {
       backgroundColor: c.pink,
       onRefresh: AppScope.of(context).refresh,
       child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
         padding: EdgeInsets.fromLTRB(side, wide ? 26 : 14, side, 28),
         children: [
           Center(
@@ -180,7 +193,7 @@ class Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    return Material(
+    final card = Material(
       color: c.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
@@ -188,10 +201,16 @@ class Panel extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onTap,
+        onTap: onTap == null
+            ? null
+            : () {
+                tick();
+                onTap!();
+              },
         child: Padding(padding: EdgeInsets.all(padding), child: child),
       ),
     );
+    return onTap == null ? card : Press(child: card);
   }
 }
 
@@ -353,13 +372,21 @@ class NumberCard extends StatelessWidget {
     super.key,
     required this.helpId,
     required this.value,
+    this.number,
+    this.format,
     this.change,
     this.lowerIsBetter = false,
     this.note,
     this.spark,
     this.sparkColor,
+    this.onTap,
   });
   final String helpId, value;
+
+  /// With both, the number counts up. [value] is then only for no number.
+  final double? number;
+  final String Function(double)? format;
+  final VoidCallback? onTap;
 
   /// Change in percent. Null hides it.
   final double? change;
@@ -373,6 +400,7 @@ class NumberCard extends StatelessWidget {
     final c = context.c;
     return Panel(
       padding: 14,
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -381,7 +409,9 @@ class NumberCard extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(value, style: fredoka(27, c.text)),
+            child: number == null || format == null
+                ? Text(value, style: fredoka(27, c.text))
+                : Roll(number!, format!, style: fredoka(27, c.text)),
           ),
           const SizedBox(height: 7),
           if (change != null)
@@ -412,24 +442,27 @@ class Change extends StatelessWidget {
     final flat = value.abs() < .5;
     final good = lowerIsBetter ? value < 0 : value > 0;
     final color = flat ? c.soft : (good ? c.good : c.bad);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          flat
-              ? Icons.remove_rounded
-              : value > 0
-              ? Icons.arrow_upward_rounded
-              : Icons.arrow_downward_rounded,
-          size: 15,
-          color: color,
-        ),
-        const SizedBox(width: 2),
-        Text(
-          '${value > 0 && !flat ? '+' : ''}${value.round()}%',
-          style: nunito(13, color, weight: FontWeight.w800),
-        ),
-      ],
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            flat
+                ? Icons.remove_rounded
+                : value > 0
+                ? Icons.arrow_upward_rounded
+                : Icons.arrow_downward_rounded,
+            size: 15,
+            color: color,
+          ),
+          const SizedBox(width: 2),
+          Text(
+            '${value > 0 && !flat ? '+' : ''}${value.round()}%',
+            style: nunito(13, color, weight: FontWeight.w800),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -475,17 +508,27 @@ class ChartCard extends StatelessWidget {
     required this.helpId,
     required this.chart,
     this.value,
+    this.number,
+    this.format,
+    this.change,
+    this.lowerIsBetter = false,
     this.note,
+    this.onTap,
   });
   final String helpId;
   final TimeChart chart;
   final String? value, note;
+  final double? number, change;
+  final String Function(double)? format;
+  final bool lowerIsBetter;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.c;
     final names = chart.names;
     return Panel(
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -495,7 +538,11 @@ class ChartCard extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 8,
               children: [
-                Text(value!, style: fredoka(24, c.text)),
+                number == null || format == null
+                    ? Text(value!, style: fredoka(24, c.text))
+                    : Roll(number!, format!, style: fredoka(24, c.text)),
+                if (change != null)
+                  Change(change!, lowerIsBetter: lowerIsBetter),
                 if (note != null) Text(note!, style: nunito(12, c.soft)),
               ],
             ),
@@ -561,8 +608,14 @@ class Meter extends StatelessWidget {
           Positioned.fill(
             child: ColoredBox(color: context.c.soft.withValues(alpha: .2)),
           ),
-          FractionallySizedBox(
-            widthFactor: value.clamp(0, 1).toDouble(),
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: value.clamp(0, 1).toDouble()),
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 900),
+            curve: Curves.easeOutCubic,
+            builder: (_, v, bar) =>
+                FractionallySizedBox(widthFactor: v, child: bar),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: color ?? context.c.pink,
@@ -606,15 +659,22 @@ class Choice<T> extends StatelessWidget {
               selected: key == selected,
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
-                onTap: () => onChanged(key),
-                child: Container(
+                onTap: () {
+                  tick();
+                  onChanged(key);
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
                   constraints: const BoxConstraints(minHeight: 38),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 15,
                     vertical: 9,
                   ),
                   decoration: BoxDecoration(
-                    color: key == selected ? c.pink : null,
+                    color: key == selected
+                        ? c.pink
+                        : c.pink.withValues(alpha: 0),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Text(
@@ -652,29 +712,37 @@ class BigButton extends StatelessWidget {
     final c = context.c;
     final off = onTap == null;
     final ink = off ? c.soft : (quiet ? c.text : c.onAccent);
-    return Material(
-      color: quiet || off ? c.raised : c.pink,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
+    return Press(
+      active: !off,
+      child: Material(
+        color: quiet || off ? c.raised : c.pink,
         borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 19, color: ink),
-                const SizedBox(width: 8),
-              ],
-              Flexible(
-                child: Text(
-                  text,
-                  style: nunito(15, ink, weight: FontWeight.w800),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: off
+              ? null
+              : () {
+                  tick();
+                  onTap!();
+                },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 19, color: ink),
+                  const SizedBox(width: 8),
+                ],
+                Flexible(
+                  child: Text(
+                    text,
+                    style: nunito(15, ink, weight: FontWeight.w800),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -904,24 +972,21 @@ class OfficialCard extends StatelessWidget {
       for (final x in o[metric])
         if (!x.unfinished) x.value,
     ];
+    final m = metricNamed(metric);
     return NumberCard(
       helpId: helpId,
-      value: p == null
-          ? missing(o, metric)
-          : formatUnit(metricNamed(metric).unit, p.value),
+      onTap: () => showMetric(context, metric),
+      value: missing(o, metric),
+      number: p?.value,
+      format: (v) => formatUnit(m.unit, v),
+      change: dayChange(o[metric]),
+      lowerIsBetter: m.lowerIsBetter,
       note: p == null ? null : dateLong(p.time),
       spark: line.length < 2 ? null : line,
       sparkColor: color,
     );
   }
 }
-
-/// All numbers of one section of the catalog.
-List<Cell> sectionCells(Official o, Section section) => [
-  for (final m in metrics)
-    if (m.section == section)
-      Cell(OfficialCard(o, m.name, m.help), phone: 1, tablet: 1, desktop: 2),
-];
 
 /// A number divided into groups, as a list of bars.
 class SplitCard extends StatelessWidget {
@@ -934,7 +999,9 @@ class SplitCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.c;
     final rows = o.splits[id] ?? const [];
-    final unit = splits.firstWhere((s) => s.id == id).unit;
+    final unit = id == 'events'
+        ? Unit.count
+        : splits.firstWhere((s) => s.id == id).unit;
     final most = rows.isEmpty ? 1 : rows.first.count;
     final all = rows.fold<num>(0, (a, r) => a + r.count);
     return Panel(

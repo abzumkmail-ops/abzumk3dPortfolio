@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math';
 
 import '../config.dart';
@@ -44,7 +45,8 @@ class Loader {
 
   // --- The game's own counters ----------------------------------------------
 
-  Future<void> loadGame() => _try('game', () async {
+  /// The watcher needs no [history].
+  Future<void> loadGame({bool history = true}) => _try('game', () async {
     final time = now(), today = _today;
     final days = saved.part('days');
 
@@ -72,6 +74,7 @@ class Loader {
     await day(today);
     _remember(time, days[_dayId(today)]['v'] as Map);
 
+    if (!history) return;
     final missing = <DateTime>[
       for (
         var d = today.subtract(const Duration(days: 1));
@@ -163,7 +166,37 @@ class Loader {
   Future<void> loadPublic() => _try('public', () async {
     final p = await public.numbers();
     saved.data['public'] = {'v': p.toJson(), 'at': now().toIso8601String()};
+    // One point every 5 minutes, for two days.
+    final crowd = saved.data.putIfAbsent('crowd', () => <dynamic>[]) as List;
+    final minute = now().millisecondsSinceEpoch ~/ 60000;
+    if (crowd.isEmpty || minute - ((crowd.last as List)[0] as int) >= 5) {
+      crowd.add([minute, p.playing]);
+      crowd.removeWhere((x) => minute - ((x as List)[0] as int) > 48 * 60);
+    }
   });
+
+  bool publicIsOlderThan(Duration d) {
+    final at = (saved.data['public'] as Map?)?['at'] as String?;
+    return at == null || now().difference(DateTime.parse(at)) >= d;
+  }
+
+  /// Takes over what the watcher collected while the app was closed.
+  Future<void> readWatcher(File file) async {
+    final watcher = SavedNumbers(file);
+    await watcher.load();
+    if (watcher.data['sales'] case final List sales) {
+      saved.data['sales'] = sales;
+    }
+    if (watcher.data['crowd'] case final List crowd) {
+      saved.data['crowd'] = crowd;
+    }
+    final looks = saved.part('looks');
+    for (final e in watcher.part('looks').entries) {
+      if ((e.value as List).length > (looks[e.key] as List? ?? []).length) {
+        looks[e.key] = e.value;
+      }
+    }
+  }
 
   Loaded<PublicNumbers> _public() {
     final j = saved.data['public'] as Map?;
@@ -187,19 +220,25 @@ class Loader {
     String? breakdown,
     (String, String)? filter,
   }) async {
+    return _paced(
+      () => api.metric(
+        metric,
+        granularity: granularity,
+        start: start,
+        end: end,
+        breakdown: breakdown,
+        filter: filter,
+      ),
+    );
+  }
+
+  Future<T> _paced<T>(Future<T> Function() ask) async {
     if (_lastAnalytics case final last?) {
       final rest = const Duration(milliseconds: 2300) - now().difference(last);
       if (rest > Duration.zero) await _wait(rest);
     }
     _lastAnalytics = now();
-    return api.metric(
-      metric,
-      granularity: granularity,
-      start: start,
-      end: end,
-      breakdown: breakdown,
-      filter: filter,
-    );
+    return ask();
   }
 
   DateTime _from(int days) {
@@ -222,19 +261,32 @@ class Loader {
     saved.part('official')[id] = {'at': now().toIso8601String(), 'v': value};
   }
 
-  static const _hour = Duration(hours: 1);
+  static const _hour = Duration(hours: 1), _long = Duration(hours: 3);
 
   /// Loads what is old. [onStep] is called after each answer, so the screen
   /// fills up bit by bit: the first time takes about two minutes.
   Future<void> loadOfficial({void Function()? onStep, Set<String>? only}) =>
       _try('official', () async {
         final jobs = <(String, Duration, Future<Object?> Function())>[
+          for (final name in pulses)
+            ('now.$name', const Duration(minutes: 5), () => _pulse(name)),
           ('ItemMonetizationRevenue', const Duration(minutes: 15), _todayRobux),
-          ('DailyActiveUsers', _hour, _newAndReturning),
-          for (final m in metrics) (m.name, _hour, () => _daily(m)),
-          ('RoundFlow', _hour, _roundFlow),
-          for (final s in splits)
-            (s.id, const Duration(hours: 3), () => _split(s)),
+          for (final often in [true, false]) ...[
+            for (final m in metrics)
+              if (m.often == often)
+                m.name == 'DailyActiveUsers'
+                    ? (m.name, _hour, _newAndReturning)
+                    : (m.name, often ? _hour : _long, () => _daily(m)),
+            for (final m in metrics)
+              if (m.often == often && m.week == Week.ask)
+                ('week.${m.name}', const Duration(hours: 6), () => _weeks(m)),
+            if (often) ('RoundFlow', _hour, _roundFlow),
+            for (final s in splits)
+              if ((s.id == 'byproduct') == often)
+                (s.id, _long, () => _split(s)),
+          ],
+          ('comeback', _long, _comeback),
+          ('events', const Duration(hours: 6), _events),
           for (final name in compared)
             ('similar.$name', const Duration(hours: 24), () => _similar(name)),
         ];
@@ -286,6 +338,94 @@ class Loader {
       ),
       lateDays: m.technical ? 0 : m.lateDays,
     );
+  }
+
+  Future<Object?> _pulse(String name) async {
+    final end = now();
+    final values = await _ask(
+      name,
+      granularity: 'HalfHour',
+      start: end.subtract(const Duration(hours: 48)),
+      end: end,
+    );
+    return [
+      // The newest half hour is still running.
+      for (final p in _points(values, lateDays: -9))
+        [
+          p[0],
+          p[1],
+          end.difference(DateTime.parse('${p[0]}')) <
+              const Duration(minutes: 30),
+        ],
+    ];
+  }
+
+  /// Up to four weeks, counted back from the last finished day.
+  Future<Object?> _weeks(Metric m) async {
+    final weeks = <List>[];
+    var end = _today.subtract(Duration(days: m.lateDays));
+    for (var i = 0; i < 4 && end.isAfter(gameStart); i++) {
+      final week = end.subtract(const Duration(days: 7));
+      final start = week.isBefore(gameStart) ? gameStart : week;
+      final points = _points(
+        await _ask(m.name, granularity: 'None', start: start, end: end),
+        lateDays: -9,
+      );
+      if (points.isNotEmpty) {
+        weeks.add([
+          start.toIso8601String(),
+          end.toIso8601String(),
+          (points.first as List)[1],
+        ]);
+      }
+      end = start;
+    }
+    return weeks;
+  }
+
+  Future<Object?> _comeback() async {
+    final start = _from(28);
+    if (!start.isBefore(_today)) return const [];
+    return _byNumber(
+      _groups(
+        await _ask(
+          'DailyCohortRetention',
+          granularity: 'None',
+          start: start,
+          end: _today,
+          breakdown: 'CohortDay',
+        ),
+      ),
+    );
+  }
+
+  /// All custom events of the game, whatever their names are.
+  Future<Object?> _events() async {
+    final start = _from(28);
+    if (!start.isBefore(_today)) return const [];
+    final names = await _paced(
+      () => api.dimensionValues(
+        'CustomEventCount',
+        'CustomEventName',
+        start: start,
+        end: _today,
+      ),
+    );
+    final rows = <List>[];
+    for (final name in names.take(12)) {
+      final points = _points(
+        await _ask(
+          'CustomEventCount',
+          granularity: 'None',
+          start: start,
+          end: _today,
+          filter: ('CustomEventName', name),
+        ),
+        lateDays: -9,
+      );
+      if (points.isNotEmpty) rows.add([name, (points.first as List)[1], name]);
+    }
+    return rows..sort((a, b) => (b[1] as num).compareTo(a[1] as num));
   }
 
   Future<Object?> _todayRobux() async {
@@ -355,6 +495,10 @@ class Loader {
         filter: ('FunnelName', 'RoundFlow'),
       ),
     );
+    return _byNumber(steps);
+  }
+
+  static List _byNumber(List steps) {
     int number(dynamic s) =>
         int.tryParse(RegExp(r'\d+').firstMatch('${s[2]}')?[0] ?? '') ?? 999;
     return steps..sort((a, b) => number(a).compareTo(number(b)));
@@ -393,7 +537,10 @@ class Loader {
     final all = saved.part('official');
     final error = _errors['official']?.text;
     if (all.isEmpty) return Loaded(error: error);
-    List value(String id) => ((all[id] as Map?)?['v'] as List?) ?? const [];
+    List value(String id) => switch ((all[id] as Map?)?['v']) {
+      final List v => v,
+      _ => const [],
+    };
     List<Point> points(List raw) => [
       for (final p in raw.cast<List>())
         Point(
@@ -409,6 +556,42 @@ class Loader {
     };
     final old = {for (final p in points(dau?['old'] as List? ?? [])) p.time: p};
     final dates = {...fresh.keys, ...old.keys}.toList()..sort();
+    final day = {
+      for (final m in metrics)
+        if (m.name != 'DailyActiveUsers') m.name: points(value(m.name)),
+    };
+    final half = {for (final n in pulses) n: points(value('now.$n'))};
+    final weeks = {
+      for (final m in metrics)
+        m.name: [
+          for (final w in value('week.${m.name}').cast<List>())
+            WeekValue(
+              DateTime.parse('${w[0]}'),
+              DateTime.parse('${w[1]}'),
+              (w[2] as num).toDouble(),
+            ),
+        ],
+    };
+    // The docs do not say whether 8% arrives as 0.08 or as 8. A share can
+    // never be more than 1, so one bigger value gives the answer.
+    double scale(String name) {
+      if (metricNamed(name).unit != Unit.share) return 1;
+      final seen = [
+        for (final p in day[name] ?? const <Point>[]) p.value,
+        for (final p in half[name] ?? const <Point>[]) p.value,
+        for (final w in weeks[name]!) w.value,
+      ];
+      return seen.any((v) => v > 1) ? .01 : 1;
+    }
+
+    List<Point> scaled(String name, List<Point> from) {
+      final by = scale(name);
+      return [
+        for (final p in from)
+          Point(p.time, p.value * by, unfinished: p.unfinished),
+      ];
+    }
+
     List<Point> aligned(Map<DateTime, Point> from) => [
       for (final d in dates)
         from[d] ?? Point(d, 0, unfinished: (fresh[d] ?? old[d])!.unfinished),
@@ -419,7 +602,15 @@ class Loader {
     return Loaded(
       value: Official(
         series: {
-          for (final m in metrics) m.name: points(value(m.name)),
+          for (final e in day.entries) e.key: scaled(e.key, e.value),
+          'DailyActiveUsers': [
+            for (final d in dates)
+              Point(
+                d,
+                (fresh[d]?.value ?? 0) + (old[d]?.value ?? 0),
+                unfinished: (fresh[d] ?? old[d])!.unfinished,
+              ),
+          ],
           'DailyActiveUsers.new': aligned(fresh),
           'DailyActiveUsers.returning': aligned(old),
           'ItemMonetizationRevenue': [
@@ -427,25 +618,45 @@ class Loader {
               if (_dayOf(p.time) == _today) p,
           ],
         },
+        now: {for (final e in half.entries) e.key: scaled(e.key, e.value)},
+        weeks: {
+          for (final e in weeks.entries)
+            e.key: [
+              for (final w in e.value)
+                WeekValue(w.start, w.end, w.value * scale(e.key)),
+            ],
+        },
+        comeback: () {
+          final rows = value('comeback').cast<List>();
+          final by = rows.any((r) => (r[1] as num) > 1) ? .01 : 1;
+          return [
+            for (final r in rows)
+              if ('${r[2]}' != '0') FunnelStep('${r[2]}', (r[1] as num) * by),
+          ];
+        }(),
         roundFlow: [
           for (final s in value('RoundFlow').cast<List>())
             FunnelStep('${s[0]}', s[1] as num),
         ],
         splits: {
-          for (final s in splits)
-            s.id: [
-              for (final r in value(s.id).cast<List>())
+          for (final id in [...splits.map((s) => s.id), 'events'])
+            id: [
+              for (final r in value(id).cast<List>())
                 FunnelStep('${r[0]}', r[1] as num),
             ],
         },
         benchmarks: {
           for (final name in compared)
             if (value('similar.$name') case [final num middle, final num top])
-              name: Benchmark(middle: middle.toDouble(), top: top.toDouble()),
+              name: Benchmark(
+                middle: middle * scale(name),
+                top: top * scale(name),
+              ),
         },
         waiting: {
           for (final id in [
-            'ItemMonetizationRevenue', 'DailyActiveUsers', 'RoundFlow', //
+            'ItemMonetizationRevenue', 'RoundFlow', 'comeback', 'events', //
+            for (final n in pulses) 'now.$n',
             ...metrics.map((m) => m.name),
             ...splits.map((s) => s.id),
           ])
@@ -473,6 +684,16 @@ class Loader {
     sales: [
       for (final s in (saved.data['sales'] as List? ?? const []).reversed)
         Sale.fromJson(s as Map<String, dynamic>),
+    ],
+    crowd: [
+      for (final x in (saved.data['crowd'] as List? ?? const []).cast<List>())
+        Point(
+          DateTime.fromMillisecondsSinceEpoch(
+            (x[0] as int) * 60000,
+            isUtc: true,
+          ),
+          (x[1] as num).toDouble(),
+        ),
     ],
   );
 

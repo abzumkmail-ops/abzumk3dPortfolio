@@ -217,24 +217,48 @@ class RobloxApi extends _Sender {
     String? breakdown,
     (String, String)? filter,
   }) async {
+    return _analytics('metrics', {
+      'metric': name,
+      'granularity': granularity,
+      'startTime': _time(start),
+      'endTime': _time(end),
+      if (breakdown != null) 'breakdown': [breakdown],
+      if (filter != null)
+        'filter': [
+          {
+            'dimension': filter.$1,
+            'values': [filter.$2],
+            'operation': 'In',
+          },
+        ],
+    });
+  }
+
+  /// Which values a dimension can have, for example all custom events.
+  Future<List<String>> dimensionValues(
+    String metric,
+    String dimension, {
+    required DateTime start,
+    required DateTime end,
+  }) async {
+    final values = await _analytics('dimension-values', {
+      'metric': metric,
+      'dimensions': [dimension],
+      'startTime': _time(start),
+      'endTime': _time(end),
+    });
+    return [
+      for (final d in values)
+        for (final v in d['values'] as List? ?? const [])
+          '${(v as Map)['value']}',
+    ];
+  }
+
+  Future<List<Json>> _analytics(String what, Json question) async {
     var j = await send(
       'POST',
-      _url('/analytics-query-api/v1/universes/$universeId/metrics'),
-      {
-        'metric': name,
-        'granularity': granularity,
-        'startTime': _time(start),
-        'endTime': _time(end),
-        if (breakdown != null) 'breakdown': [breakdown],
-        if (filter != null)
-          'filter': [
-            {
-              'dimension': filter.$1,
-              'values': [filter.$2],
-              'operation': 'In',
-            },
-          ],
-      },
+      _url('/analytics-query-api/v1/universes/$universeId/$what'),
+      question,
     );
     for (final seconds in [1, 2, 4, 8, 15, 30]) {
       if (j['done'] != false) break;

@@ -1,7 +1,7 @@
 name: dti_stats
 description: "Private, read-only stats app for the Roblox game Draw to Impress."
 publish_to: "none"
-version: 1.0.0+2
+version: 1.1.0+3
 
 environment:
   sdk: ^3.14.4
@@ -10,6 +10,7 @@ dependencies:
   audioplayers: ^6.8.1
   flutter:
     sdk: flutter
+  flutter_foreground_task: ^11.0.3
   flutter_local_notifications: ^23.2.0
   flutter_secure_storage: ^11.2.0
   http: ^1.7.0

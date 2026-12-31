@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../config.dart';
 import '../../data/roblox_api.dart' show Problem;
+import '../motion.dart';
 import '../scope.dart';
 import '../text.dart';
 import '../theme.dart';
@@ -19,6 +20,7 @@ class SettingsScreen extends StatelessWidget {
       CardGrid([
         Cell.half(_KeyCard()),
         Cell.half(_LookCard()),
+        Cell.half(_WatchCard()),
         Cell.half(_AlertsCard()),
         Cell.half(_SoundCard()),
       ]),
@@ -308,6 +310,90 @@ class _LookCard extends StatelessWidget {
   }
 }
 
+/// The little helper that looks for sales every minute.
+class _WatchCard extends StatelessWidget {
+  const _WatchCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final state = AppScope.of(context);
+    if (!state.service.possible && !state.isSample) {
+      return _Titled(tr('Watcher'), [
+        Text(
+          tr(
+            'On the PC the app looks for sales every minute as long as it is open. A small window is enough.',
+          ),
+          style: nunito(14, c.soft),
+        ),
+      ]);
+    }
+    final last = state.lastLook;
+    final works = state.watching && state.mayStayAwake;
+    return _Titled(tr('Watcher'), [
+      Text(
+        tr(
+          'Looks for new sales every minute, also when the app is closed. Android shows a small silent message for it.',
+        ),
+        style: nunito(14, c.soft),
+      ),
+      MergeSemantics(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => state.setWatch(!state.watchOn),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    tr('Always watch'),
+                    style: nunito(15, c.text, weight: FontWeight.w700),
+                  ),
+                ),
+                Switch(
+                  value: state.watchOn,
+                  onChanged: state.setWatch,
+                  activeThumbColor: c.onAccent,
+                  activeTrackColor: c.pink,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      if (state.watchOn && state.hasKey) ...[
+        Tag(
+          !state.watching
+              ? tr('The watcher is not running')
+              : !state.mayStayAwake
+              ? tr('Android may put the watcher to sleep')
+              : last == null
+              ? tr('The watcher is running')
+              : tr('Runs, last look {x}', {'x': ago(last, state.now)}),
+          icon: works ? Icons.check_circle : Icons.warning_amber_rounded,
+          color: works ? c.good : c.warn,
+        ),
+        if (!state.mayStayAwake) ...[
+          const SizedBox(height: 12),
+          BigButton(
+            tr('Never put it to sleep'),
+            icon: Icons.battery_charging_full_rounded,
+            onTap: state.letStayAwake,
+          ),
+        ],
+      ],
+      const SizedBox(height: 10),
+      Text(
+        tr(
+          'Still too late? Some phones, for example Samsung and Xiaomi, have an own battery list. Set this app to "Not restricted" there.',
+        ),
+        style: nunito(13, c.soft),
+      ),
+    ]);
+  }
+}
+
 class _AlertsCard extends StatelessWidget {
   const _AlertsCard();
 
@@ -318,7 +404,7 @@ class _AlertsCard extends StatelessWidget {
     return _Titled(tr('Alerts'), [
       Text(
         tr(
-          'With the app open: about 1 to 3 minutes after the sale. With the app closed, Android checks about every 15 minutes, sometimes later.',
+          'Your game saves its counters about every 2 minutes. So a message comes about 1 to 3 minutes after the sale.',
         ),
         style: nunito(14, c.soft),
       ),
@@ -327,7 +413,10 @@ class _AlertsCard extends StatelessWidget {
         MergeSemantics(
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
-            onTap: () => state.toggleAlert(a),
+            onTap: () {
+              tick();
+              state.toggleAlert(a);
+            },
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 7),
               child: Row(

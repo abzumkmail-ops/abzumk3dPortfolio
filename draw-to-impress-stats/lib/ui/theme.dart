@@ -15,6 +15,7 @@ class Palette extends ThemeExtension<Palette> {
     required this.gold,
     required this.good,
     required this.bad,
+    required this.warn,
     required this.goodFill,
     required this.onAccent,
   });
@@ -25,7 +26,7 @@ class Palette extends ThemeExtension<Palette> {
   /// This pair is checked for color blindness on both backgrounds; pink next
   /// to green is not safe, so green only ever means "good", with an icon.
   final Color pink, gold;
-  final Color good, bad, goodFill, onAccent;
+  final Color good, bad, warn, goodFill, onAccent;
 
   static const black = Palette(
     bg: Color(0xFF000000),
@@ -39,6 +40,7 @@ class Palette extends ThemeExtension<Palette> {
     gold: Color(0xFFC79420),
     good: Color(0xFF8FEA8F),
     bad: Color(0xFFFF8A7A),
+    warn: Color(0xFFF8D77E),
     goodFill: Color(0xFF8FEA8F),
     onAccent: Color(0xFF1B0A11),
   );
@@ -55,6 +57,7 @@ class Palette extends ThemeExtension<Palette> {
     gold: Color(0xFFB07E10),
     good: Color(0xFF23793E),
     bad: Color(0xFFBF3B2B),
+    warn: Color(0xFF946200),
     goodFill: Color(0xFF8FEA8F),
     onAccent: Color(0xFF1B0A11),
   );

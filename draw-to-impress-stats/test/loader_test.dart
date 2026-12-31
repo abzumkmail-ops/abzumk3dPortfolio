@@ -5,6 +5,8 @@ import 'package:dti_stats/data/models.dart';
 import 'package:dti_stats/data/roblox_api.dart';
 import 'package:dti_stats/data/storage.dart';
 import 'package:dti_stats/state.dart';
+import 'package:dti_stats/ui/text.dart' show help;
+import 'package:dti_stats/watch.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_roblox.dart';
@@ -31,7 +33,10 @@ void main() {
       // Reading only: POST is used for two kinds of questions.
       expect(['GET', 'POST'], contains(r.method));
       if (r.method == 'POST') {
-        expect(r.url.path, matches(r'(batchGet|metrics|benchmarks)$'));
+        expect(
+          r.url.path,
+          matches(r'(batchGet|metrics|benchmarks|dimension-values)$'),
+        );
       }
     }
     final file = File('${s.folder.path}/numbers.json').readAsStringSync();
@@ -62,7 +67,7 @@ void main() {
     await s.loader.loadOfficial(only: {'PayingUsersCVR', 'DailyActiveUsers'});
     expect(s.roblox.polls, 3);
     final o = s.loader.build().official.value!;
-    expect(o.latest('PayingUsersCVR')!.value, 7);
+    expect(o.latest('PayingUsersCVR')!.value, closeTo(.07, 1e-9));
     expect(o['PayingUsersCVR'].last.unfinished, isTrue);
     expect(o['DailyActiveUsers.new'].first.value, 7);
     expect(o.waiting, contains('DailyRevenue'));
@@ -138,6 +143,85 @@ void main() {
     expect(s.loader.build().game.value!.yesterdaySameTime!['visits'], 40);
   });
 
+  group('the watcher', () {
+    late FakeNotifier phone;
+    Watcher watcher() {
+      final file = File('${s.folder.path}/${Watcher.fileName}');
+      s.saved = SavedNumbers(file);
+      return Watcher(
+        folder: s.folder,
+        saved: s.saved,
+        loader: s.makeLoader(),
+        notifier: phone,
+        gap: Duration.zero,
+      );
+    }
+
+    setUp(() => phone = FakeNotifier());
+
+    test('tells a sale once, also after a restart', () async {
+      await watcher().look();
+      expect(phone.shown, isEmpty);
+      s.time = s.time.add(const Duration(minutes: 1));
+      s.roblox.total = {...s.roblox.total, 'products': 2};
+      await watcher().look();
+      await watcher().look();
+      expect(phone.shown, hasLength(1));
+      expect(Watcher.lastLook(s.folder), isNotNull);
+    });
+
+    test('takes over from the old app: nothing twice, nothing lost', () async {
+      // The old app knew 1 product. Another one was sold since then.
+      await s.loader.loadGame();
+      await tellNews(
+        s.loader,
+        s.saved,
+        phone,
+        {...Alert.values},
+        CashSound.doodle,
+        gap: Duration.zero,
+      );
+      await s.saved.save();
+      s.roblox.total = {...s.roblox.total, 'products': 2};
+      await watcher().look();
+      expect(phone.shown, hasLength(1));
+    });
+
+    test('obeys the settings of the app', () async {
+      s.saved.part('settings')
+        ..['alertsOff'] = ['sales']
+        ..['sound'] = 'jackpot';
+      await s.saved.save();
+      final app = s.saved;
+      await watcher().look();
+      s.roblox.total = {...s.roblox.total, 'products': 2, 'peak': 50};
+      await watcher().look();
+      expect(phone.shown.map((x) => x.$1.alert), [Alert.record]);
+      expect(phone.shown.single.$2, CashSound.jackpot);
+      expect(app.data.keys, ['settings']); // It never writes into that file.
+    });
+
+    test('a minute without news costs few questions', () async {
+      final w = watcher();
+      await w.look();
+      s.roblox.asked.clear();
+      s.time = s.time.add(const Duration(minutes: 1));
+      await w.look();
+      expect(s.roblox.asked.length, lessThanOrEqualTo(2));
+    });
+
+    test('the app shows what the watcher found', () async {
+      final app = s.loader;
+      final w = watcher();
+      await w.look();
+      s.roblox.total = {...s.roblox.total, 'passes': 1};
+      await w.look();
+      await app.readWatcher(File('${s.folder.path}/${Watcher.fileName}'));
+      expect(app.build().sales.single.kind, SaleKind.pass);
+      expect(app.build().crowd, isNotEmpty);
+    });
+  });
+
   group('messages', () {
     late FakeNotifier phone;
     setUp(() => phone = FakeNotifier());
@@ -194,8 +278,11 @@ void main() {
 
   test('every official number has a help text and a real place', () {
     expect({for (final m in metrics) m.name}, hasLength(metrics.length));
+    for (final s in splits) {
+      expect(help.keys, contains(s.id));
+    }
     for (final m in metrics) {
-      expect(m.section == Section.none || m.help.isNotEmpty, isTrue);
+      expect(help.keys, contains(m.help));
     }
   });
 }

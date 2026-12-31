@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/catalog.dart';
 import '../../data/models.dart';
+import '../detail.dart';
 import '../scope.dart';
 import '../text.dart';
 import '../widgets.dart';
@@ -27,7 +28,9 @@ class PlayersScreen extends StatelessWidget {
             Cell(SplitCard(o, 'byage')),
             Cell(SplitCard(o, 'bygender'), tablet: 4),
             Cell.full(SplitCard(o, 'byfirststay')),
-            ...sectionCells(o, Section.players),
+            Cell.half(SplitCard(o, 'bylanguage')),
+            Cell.half(SplitCard(o, 'bysystem')),
+            Cell.full(SectionCard(o, Section.players, weekly: false)),
           ]),
         ),
         SectionTitle(tr('Since the start')),

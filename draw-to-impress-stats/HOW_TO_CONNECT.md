@@ -5,7 +5,7 @@ the requests, the rules, what is not confirmed yet, and how to build.
 API facts were checked against the live Roblox docs in December 2026. If the
 docs changed, the docs win. Points marked **CHECK** need a real key.
 
-## 1. Where the project stands (30 Dec 2026)
+## 1. Where the project stands (31 Dec 2026, version 1.1.0)
 
 | Part | State |
 |---|---|
@@ -13,7 +13,10 @@ docs changed, the docs win. Points marked **CHECK** need a real key.
 | Real data, saved numbers, limits | done: `lib/data/roblox_api.dart`, `loader.dart`, `storage.dart`. Tested with made-up answers, **not yet with a working key** |
 | Public numbers | done, checked with the real game |
 | Key entry, test, delete | done; saving checked on an Android 12 emulator |
-| Messages, sounds, background check | done: `lib/notify.dart`, `lib/state.dart`, `lib/data/alerts.dart`. Test message and background run checked on the emulator |
+| Messages and sounds | done: `lib/notify.dart`, `lib/data/alerts.dart` |
+| Watcher (looks every minute, also with the app closed) | done: `lib/watch.dart`, see section 8 |
+| Stability and "since yesterday" | done: `stabilityOf` and `movesOf` in `lib/data/logic.dart` |
+| Five main numbers, daily and weekly, and all others | done: `lib/ui/screens/stats.dart`, `lib/ui/detail.dart` |
 | German | done: `lib/ui/german.dart` |
 | `.apk` | built, signed with a throwaway test key |
 | `.exe` | **to do** (section 9), never built so far |
@@ -136,6 +139,9 @@ POST https://apis.roblox.com/analytics-query-api/v1/universes/U/metrics
 | `RFYPlayThroughRate`, `RFYDuration0To60`, `RFYDuration61To180` | same | OneDay | | 4 years |
 | `UniqueUsersWithImpressions` | same | OneDay | | 4 years |
 | `ClientCrashRate15m`, `ServerCrashCount`, `ClientFpsAvg` | same | OneDay | | 28 days |
+| `Official.now`: the list `pulses` | same | HalfHour | last 48 hours, every 5 minutes | 28 days |
+| `Official.weeks`: metrics with `Week.ask` | same | None | one question per week, because one person can play on many days | |
+| all others in `lib/data/catalog.dart` | same | OneDay | | |
 | `BroughtBack` | `CustomEventCount` | OneDay | filter below | 4 years |
 
 ```
@@ -252,8 +258,27 @@ your keys on Roblox, turn 'Enable Key' off and on again, or create a new key."
 | Test is ready | both groups reach 1,500, once |
 | 100 likes | likes reach 100, once |
 
-Android: `workmanager`, every 15 minutes, only with internet. Android 13 and
-newer must ask for `POST_NOTIFICATIONS`; ask when the first alert is switched on.
+### The watcher
+
+`workmanager` alone was too slow: phones hold it back while the app is closed,
+so all sales arrived together when the app was opened. Now:
+
+- `flutter_foreground_task` keeps a small service alive (type `specialUse`,
+  which has no daily time limit) and looks every 60 seconds. Android needs a
+  permanent, silent message for it. It starts again after a restart of the
+  phone and after an update of the app.
+- `Watcher` is the only place that finds news and sends messages. It alone
+  writes `watch.json`; the app only reads it. The settings go the other way:
+  the app writes `numbers.json`, the watcher only reads it.
+- If the service is off (switched off, or Windows), the open app runs the same
+  `Watcher`. Never let two run at once, or a sale is reported twice.
+- `workmanager` stays as a safety net every 15 minutes. It does nothing if the
+  watcher looked in the last 3 minutes.
+- A normal look costs one request (`total`) plus today's entry.
+- The game saves its counters about every 2 minutes. So a message comes about 1
+  to 3 minutes after the sale. Faster needs a change in the game.
+
+Android 13 and newer must ask for `POST_NOTIFICATIONS`.
 `flutter_local_notifications` needs "core library desugaring" in Gradle.
 Tell the owner to allow background use for the app in the battery settings.
 

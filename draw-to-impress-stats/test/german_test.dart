@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:dti_stats/data/alerts.dart';
+import 'package:dti_stats/data/catalog.dart';
 import 'package:dti_stats/data/logic.dart';
 import 'package:dti_stats/data/roblox_api.dart';
 import 'package:dti_stats/notify.dart';
@@ -18,6 +19,7 @@ void main() {
       for (final p in Problem.values) ...[p.text, p.short],
       for (final s in CashSound.values) s.title,
       for (final s in Source.values) s.label,
+      for (final s in Section.values) s.title,
       ...firstVisitSteps,
     };
     // Texts written directly in the code: tr('...'), also over two lines.

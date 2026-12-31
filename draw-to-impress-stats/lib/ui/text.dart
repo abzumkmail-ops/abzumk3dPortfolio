@@ -51,6 +51,8 @@ String formatUnit(Unit unit, double v) => switch (unit) {
   Unit.seconds => duration(v),
   Unit.robux => 'R\$ ${number(v)}',
   Unit.days => tr('{n} days', {'n': _trim(v)}),
+  Unit.millis => '${_trim(v)} ms',
+  Unit.megabytes => '${whole(v)} MB',
 };
 
 String percent(double share, {int digits = 0}) =>
@@ -192,6 +194,26 @@ const help = <String, Help>{
     'Lonely players who were moved to a server with other people.',
     _g,
   ),
+  'last24': Help(
+    'The last 24 hours',
+    'How many players were in your game at the same time.',
+    Source.app,
+  ),
+  'stability': Help(
+    'Stability',
+    'Looks at crashes, speed and memory of the last two hours and compares them with what is normal for your game. Yellow means keep an eye on it, red means do something.',
+    _r,
+  ),
+  'changes': Help(
+    'Since yesterday',
+    'The last finished day compared with the day before. The biggest changes come first. Very small numbers are left out, because there one player already looks like a lot.',
+    Source.app,
+  ),
+  'comeback': Help(
+    'Coming back, day by day',
+    'Of 100 new players, how many are back after 1, 2, 3 and more days.',
+    _r,
+  ),
   'sales': Help(
     'Latest sales',
     'New sales the app noticed by looking at your counters again and again.',
@@ -217,7 +239,7 @@ const help = <String, Help>{
     'What players spent in your game today, hour by hour.',
     _r,
   ),
-  'revenue': Help('Robux per day', 'The Robux your game made on each day.', _r),
+  'revenue': Help('Robux', 'The Robux your game made on each day.', _r),
   'buyers': Help(
     'Buyers',
     'How many different people bought something that day.',
@@ -229,12 +251,12 @@ const help = <String, Help>{
     _r,
   ),
   'd1': Help(
-    'Back the next day',
+    'D1: back the next day',
     'Of 100 new players, how many came back one day later.',
     _r,
   ),
   'd7': Help(
-    'Back after a week',
+    'D7: back after a week',
     'Of 100 new players, how many came back seven days later.',
     _r,
   ),
@@ -259,7 +281,7 @@ const help = <String, Help>{
     _r,
   ),
   'dau': Help(
-    'Players per day',
+    'Players',
     'How many different people played that day, split into new and returning.',
     _r,
   ),
@@ -274,7 +296,7 @@ const help = <String, Help>{
     _r,
   ),
   'playtime': Help(
-    'Time per player',
+    'Average playtime',
     'How many minutes one player plays per day, all visits together.',
     _r,
   ),
@@ -319,7 +341,7 @@ const help = <String, Help>{
     _r,
   ),
   'd30': Help(
-    'Back after a month',
+    'D30: back after a month',
     'Of 100 new players, how many came back 30 days later. This needs a game that is at least a month old.',
     _r,
   ),
@@ -374,7 +396,7 @@ const help = <String, Help>{
     _r,
   ),
   'oom': Help(
-    'Memory full',
+    'Out of memory',
     'How often the game closed because a device had no memory left.',
     _r,
   ),
@@ -449,5 +471,170 @@ const help = <String, Help>{
     'Since the start',
     'Everything your own counters collected since the first day.',
     _g,
+  ),
+  'goodcvr': Help(
+    'Saw it and played for real',
+    'Of 100 people who saw your game, how many had a good play.',
+    _r,
+  ),
+  'homeplay7': Help(
+    'Play time, days 2 to 7',
+    'How long a player from Home plays in days 2 to 7, all together.',
+    _r,
+  ),
+  'homeplay28': Help(
+    'Play time, days 8 to 28',
+    'How long a player from Home plays in days 8 to 28, all together.',
+    _r,
+  ),
+  'homedays28': Help(
+    'Play days, days 8 to 28',
+    'On how many days a player from Home plays in days 8 to 28.',
+    _r,
+  ),
+  'homefriends7': Help(
+    'With friends, days 2 to 7',
+    'On how many of these days a player from Home plays with friends on purpose.',
+    _r,
+  ),
+  'homefriends28': Help(
+    'With friends, days 8 to 28',
+    'On how many of these days a player from Home plays with friends on purpose.',
+    _r,
+  ),
+  'homegood': Help(
+    'Good plays, first day',
+    'How many good plays one player from Home has on the first day.',
+    _r,
+  ),
+  'homegood7': Help(
+    'Good plays, days 2 to 7',
+    'How many good plays one player from Home has in these days.',
+    _r,
+  ),
+  'homegood28': Help(
+    'Good plays, days 8 to 28',
+    'How many good plays one player from Home has in these days.',
+    _r,
+  ),
+  'homespend': Help(
+    'Buying days, first day',
+    'How often a player from Home buys something on the first day.',
+    _r,
+  ),
+  'homespend7': Help(
+    'Buying days, days 2 to 7',
+    'On how many of these days a player from Home buys something.',
+    _r,
+  ),
+  'homespend28': Help(
+    'Buying days, days 8 to 28',
+    'On how many of these days a player from Home buys something.',
+    _r,
+  ),
+  'homerobux': Help(
+    'Robux, first day',
+    'How much one player from Home spends on the first day.',
+    _r,
+  ),
+  'homerobux7': Help(
+    'Robux, days 2 to 7',
+    'How much one player from Home spends in these days.',
+    _r,
+  ),
+  'homerobux28': Help(
+    'Robux, days 8 to 28',
+    'How much one player from Home spends in these days.',
+    _r,
+  ),
+  'fpsmid': Help(
+    'Normal devices',
+    'Pictures per second in the middle: half of the players see more, half see fewer.',
+    _r,
+  ),
+  'fpshigh': Help(
+    'Fast devices',
+    'Pictures per second on fast devices: 1 of 10 players sees even more.',
+    _r,
+  ),
+  'serverfpslow': Help(
+    'Slowest servers',
+    'The speed of the slowest servers: 1 of 10 is even slower. 60 is the best.',
+    _r,
+  ),
+  'clientcpu': Help(
+    'Work for the device',
+    'How long a device needs for one picture. Below 16 ms is good.',
+    _r,
+  ),
+  'servercpu': Help(
+    'Work for the server',
+    'How long a server needs for one step. Below 16 ms is good.',
+    _r,
+  ),
+  'clientmem': Help(
+    'Memory on devices',
+    'How much memory your game needs on a device.',
+    _r,
+  ),
+  'clientmemshare': Help(
+    'Memory used',
+    'How much of the memory of a device your game uses. Near 100% it crashes.',
+    _r,
+  ),
+  'servermem': Help(
+    'Memory on servers',
+    'How much memory a server needs. If it only ever grows, something is not cleaned up.',
+    _r,
+  ),
+  'servermemhigh': Help(
+    'Fullest servers',
+    'The memory of the fullest servers: 1 of 10 needs even more.',
+    _r,
+  ),
+  'sessionavg': Help(
+    'Visit length, average',
+    'How long one visit lasts on average, measured by the servers.',
+    _r,
+  ),
+  'sessionshort': Help(
+    'Short visits',
+    '1 of 10 visits is even shorter than this.',
+    _r,
+  ),
+  'sessionlong': Help(
+    'Long visits',
+    '1 of 10 visits is even longer than this.',
+    _r,
+  ),
+  'reportrate': Help(
+    'Reporting players',
+    'How many players reported something, for every 1,000 hours played.',
+    _r,
+  ),
+  'bylanguage': Help(
+    'Languages',
+    'Which language your players use, last 28 days.',
+    _r,
+  ),
+  'bysystem': Help(
+    'Systems',
+    'Android, iOS, Windows and so on, last 28 days.',
+    _r,
+  ),
+  'moneysource': Help(
+    'Robux by kind',
+    'Where your Robux come from, last 28 days.',
+    _r,
+  ),
+  'crashdevice': Help(
+    'Crashes by device',
+    'On which devices the game crashes, last 28 days.',
+    _r,
+  ),
+  'events': Help(
+    'Your own events',
+    'Everything your game reports to Roblox itself, last 28 days.',
+    _r,
   ),
 };

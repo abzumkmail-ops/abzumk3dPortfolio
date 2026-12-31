@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:workmanager/workmanager.dart';
 
 import 'data/alerts.dart';
 import 'data/loader.dart';
@@ -13,15 +12,13 @@ import 'data/sample.dart';
 import 'data/storage.dart';
 import 'notify.dart';
 import 'ui/text.dart' as text;
+import 'watch.dart';
 
 export 'data/alerts.dart' show Alert;
 export 'notify.dart' show CashSound;
 
 /// Place of the settings in the list of pages, see ui/shell.dart.
-const settingsPage = 8;
-
-/// Time between two messages, so that every sound can be heard.
-const _soundGap = Duration(milliseconds: 1900);
+const settingsPage = 9;
 
 /// The state of the whole app.
 class AppState extends ChangeNotifier with WidgetsBindingObserver {
@@ -30,8 +27,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     required Loader this.loader,
     required this.vault,
     required this.notifier,
-    this.folder,
-    this.inBackground = _registerBackground,
+    required this.watcher,
+    this.service = const WatchService(),
   }) : clock = loader.now {
     data = loader!.build();
     _readSettings();
@@ -46,8 +43,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
        saved = null,
        vault = null,
        notifier = null,
-       folder = null,
-       inBackground = null {
+       watcher = null,
+       service = const WatchService() {
     data = sampleDashboard(now, scenario);
   }
 
@@ -55,10 +52,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   final Loader? loader;
   final KeyVault? vault;
   final Notifier? notifier;
-  final Directory? folder;
 
-  /// Switches the checks with the app closed on or off.
-  final Future<void> Function(bool on)? inBackground;
+  /// Does the work of the service when the service is not running.
+  final Watcher? watcher;
+  final WatchService service;
   final DateTime Function() clock;
   DateTime get now => clock().toUtc();
   bool get isSample => loader == null;
@@ -66,9 +63,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   late Dashboard data;
   bool hasKey = false;
   bool loadingMore = false;
+
+  /// The owner wants the service that looks every minute.
+  bool watchOn = true;
+  bool watching = false;
+  bool mayStayAwake = true;
+  DateTime? get lastLook =>
+      watcher == null ? null : Watcher.lastLook(watcher!.folder);
   ThemeMode themeMode = ThemeMode.dark;
   int page = 0;
   int range = 14;
+
+  /// Weeks and not days on the "Stats" page.
+  bool weekly = false;
   final alertsOn = {...Alert.values};
   CashSound sound = CashSound.doodle;
 
@@ -83,7 +90,44 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     hasKey = (await vault!.read())?.isNotEmpty ?? false;
     _tick();
     unawaited(refresh());
-    if (hasKey) unawaited(inBackground!(true));
+    if (!hasKey || !watchOn) {
+      await _checkService();
+    } else {
+      await _startWatching();
+      if (!mayStayAwake && saved!.part('settings')['askedAwake'] != true) {
+        _set('askedAwake', true);
+        await service.askToStayAwake();
+        await _checkService();
+      }
+    }
+  }
+
+  Future<void> _startWatching() async {
+    await notifier!.allow();
+    await service.start();
+    await _checkService();
+  }
+
+  /// Until this is known, the app does not look for sales itself.
+  bool _serviceKnown = false;
+
+  Future<void> _checkService() async {
+    watching = await service.running;
+    mayStayAwake = await service.mayStayAwake;
+    _serviceKnown = true;
+    notifyListeners();
+  }
+
+  Future<void> setWatch(bool on) async {
+    watchOn = on;
+    _set('watch', on);
+    on ? await _startWatching() : await service.stop();
+    await _checkService();
+  }
+
+  Future<void> letStayAwake() async {
+    await service.askToStayAwake();
+    await _checkService();
   }
 
   void _tick() {
@@ -98,11 +142,12 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (state == AppLifecycleState.paused) {
       _timer?.cancel();
       _timer = null;
-      _openMark?.delete().ignore();
-    } else if (state == AppLifecycleState.resumed && _timer == null) {
+    } else if (state == AppLifecycleState.resumed) {
+      // Also after the question about the battery.
+      if (hasKey) _checkService();
+      if (_timer != null) return;
       _tick();
-      // The check in the background may have saved newer numbers.
-      saved!.load().then((_) => refresh());
+      refresh();
     }
   }
 
@@ -113,10 +158,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
-
-  /// This file is fresh while the app is open. The background check then
-  /// does nothing, so no sale is reported twice.
-  File? get _openMark => folder == null ? null : File('${folder!.path}/open');
 
   void _show() {
     if (_closed) return;
@@ -139,13 +180,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _refresh() async {
     final l = loader!;
-    _openMark?.writeAsString('open').ignore();
     await Future.wait([
       l.loadPublic().then((_) => _show()),
       l.loadGame().then((_) => _show()),
       l.loadServers().then((_) => _show()),
     ]);
-    await tellNews(l, saved!, notifier!, alertsOn, sound);
+    if (hasKey && _serviceKnown && !watching) await watcher!.look();
+    await l.readWatcher(File('${watcher!.folder.path}/${Watcher.fileName}'));
     _show();
     await saved!.save();
     _official ??= _loadOfficial().whenComplete(() => _official = null);
@@ -166,8 +207,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     hasKey = true;
     loader!.newStart();
     _show();
-    await notifier!.allow();
-    unawaited(inBackground!(true));
+    if (watchOn) {
+      await _startWatching();
+      if (!mayStayAwake) await letStayAwake();
+    }
     unawaited(refresh());
   }
 
@@ -175,7 +218,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     await vault!.delete();
     hasKey = false;
     loader!.newStart();
-    await inBackground!(false);
+    await service.stop();
+    watching = false;
     _show();
     unawaited(refresh());
   }
@@ -188,6 +232,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final s = saved!.part('settings');
     themeMode = ThemeMode.values.asNameMap()[s['theme']] ?? ThemeMode.dark;
     text.language = s['language'] as String? ?? text.language;
+    watchOn = s['watch'] as bool? ?? true;
+    weekly = s['weekly'] as bool? ?? false;
     final (on, chosen) = readAlertSettings(saved!);
     alertsOn
       ..clear()
@@ -217,6 +263,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void openSettings() => setPage(settingsPage);
+
+  void setWeekly(bool on) {
+    weekly = on;
+    _set('weekly', on);
+  }
 
   void setRange(int days) {
     range = days;
@@ -249,38 +300,6 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 }
 
-(Set<Alert>, CashSound) readAlertSettings(SavedNumbers saved) {
-  final s = saved.part('settings');
-  final off = (s['alertsOff'] as List? ?? const []).toSet();
-  return (
-    {
-      for (final a in Alert.values)
-        if (!off.contains(a.name)) a,
-    },
-    CashSound.values.asNameMap()[s['sound']] ?? CashSound.doodle,
-  );
-}
-
-/// Looks for news and shows it. Used with the app open and closed.
-Future<void> tellNews(
-  Loader loader,
-  SavedNumbers saved,
-  Notifier notifier,
-  Set<Alert> on,
-  CashSound sound, {
-  Duration gap = _soundGap,
-}) async {
-  final found = findNews(saved.part('alerts'), loader.build(), loader.now());
-  loader.addSales(found.sales);
-  // Save first: if Android stops the app now, nothing is reported twice.
-  await saved.save();
-  final news = found.news.where((n) => on.contains(n.alert)).toList();
-  for (final (i, n) in news.indexed) {
-    if (i > 0) await Future<void>.delayed(gap);
-    await notifier.show(n, sound);
-  }
-}
-
 /// Puts the real app together.
 Future<AppState> createApp() async {
   final folder = await getApplicationSupportDirectory();
@@ -291,55 +310,11 @@ Future<AppState> createApp() async {
     saved: saved,
     vault: vault,
     notifier: Notifier(),
-    folder: folder,
+    watcher: Watcher.real(folder),
     loader: Loader(
       api: RobloxApi(readKey: vault.read),
       public: PublicApi(),
       saved: saved,
     ),
   );
-}
-
-const _task = 'check';
-
-Future<void> _registerBackground(bool on) async {
-  if (!Platform.isAndroid) return;
-  await Workmanager().initialize(backgroundMain);
-  if (!on) return Workmanager().cancelAll();
-  await Workmanager().registerPeriodicTask(
-    _task,
-    _task,
-    // Android allows nothing shorter.
-    frequency: const Duration(minutes: 15),
-    constraints: Constraints(networkType: NetworkType.connected),
-    existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
-  );
-}
-
-/// Runs about every 15 minutes while the app is closed.
-@pragma('vm:entry-point')
-void backgroundMain() {
-  Workmanager().executeTask((_, _) async {
-    final folder = await getApplicationSupportDirectory();
-    final open = File('${folder.path}/open');
-    if (open.existsSync() &&
-        DateTime.now().difference(open.lastModifiedSync()) <
-            const Duration(minutes: 3)) {
-      return true;
-    }
-    final saved = SavedNumbers(File('${folder.path}/numbers.json'));
-    await saved.load();
-    text.language =
-        saved.part('settings')['language'] as String? ?? text.language;
-    final loader = Loader(
-      api: RobloxApi(readKey: const SecureVault().read),
-      public: PublicApi(),
-      saved: saved,
-    );
-    await Future.wait([loader.loadGame(), loader.loadPublic()]);
-    await loader.loadOfficial(only: {'ClientCrashRate15m'});
-    final (on, sound) = readAlertSettings(saved);
-    await tellNews(loader, saved, Notifier(), on, sound);
-    return true;
-  });
 }

@@ -94,6 +94,16 @@ class Point {
   final bool unfinished;
 }
 
+/// Seven days as one number.
+class WeekValue {
+  const WeekValue(this.start, this.end, this.value);
+
+  /// First day, and the day after the last one.
+  final DateTime start, end;
+  final double value;
+  int get days => end.difference(start).inDays;
+}
+
 class FunnelStep {
   const FunnelStep(this.name, this.count);
   final String name;
@@ -116,12 +126,24 @@ class Official {
     required this.series,
     required this.roundFlow,
     required this.benchmarks,
+    this.now = const {},
+    this.weeks = const {},
+    this.comeback = const [],
     this.splits = const {},
     this.waiting = const {},
     this.problems = const {},
   });
   final Map<String, List<Point>> series;
   final List<FunnelStep> roundFlow;
+
+  /// The last 48 hours in steps of 30 minutes.
+  final Map<String, List<Point>> now;
+
+  /// Weeks that Roblox counted itself, newest first.
+  final Map<String, List<WeekValue>> weeks;
+
+  /// Of all new players, how many were back after 1, 2, 3... days.
+  final List<FunnelStep> comeback;
   final Map<String, Benchmark> benchmarks;
 
   /// Numbers divided into groups, biggest first.
@@ -174,10 +196,14 @@ class Dashboard {
     required this.public,
     required this.official,
     required this.sales,
+    this.crowd = const [],
   });
   final Loaded<GameStats> game;
   final Loaded<LiveServers> live;
   final Loaded<PublicNumbers> public;
   final Loaded<Official> official;
   final List<Sale> sales;
+
+  /// Players at the same time, collected every 5 minutes by the watcher.
+  final List<Point> crowd;
 }

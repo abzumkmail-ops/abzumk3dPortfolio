@@ -24,6 +24,8 @@ void main() {
     ThemeMode mode = ThemeMode.dark,
     Scenario scenario = Scenario.normal,
     double scroll = 0,
+    bool weekly = false,
+    String? tap,
     Widget Function(AppState)? show,
   }) {
     testWidgets(name, (t) async {
@@ -36,6 +38,7 @@ void main() {
       addTearDown(t.view.reset);
       final state = sampleState(mode: mode)
         ..setPage(page)
+        ..setWeekly(weekly)
         ..setScenario(scenario);
       final key = GlobalKey();
       await t.pumpWidget(
@@ -45,6 +48,10 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
+      if (tap != null) {
+        await t.tap(find.text(tap).first);
+        await t.pumpAndSettle();
+      }
       if (scroll > 0) {
         await t.drag(find.byType(ListView).first, Offset(0, -scroll));
         await t.pumpAndSettle();
@@ -63,28 +70,32 @@ void main() {
   }
 
   picture('phone-1-live', phone);
-  picture('phone-2-live-scrolled', phone, scroll: 640);
-  picture('phone-3-days', phone, page: 1);
-  picture('phone-4-money', phone, page: 2);
-  picture('phone-5-funnel', phone, page: 3);
-  picture('phone-6-test', phone, page: 4);
-  picture('phone-7-coming-back', phone, page: 5);
-  picture('phone-8-settings', phone, page: 8, scroll: 900);
-  picture('phone-9-live-cream', phone, mode: ThemeMode.light);
-  picture('phone-10-players', phone, page: 6);
-  picture('phone-11-sale-lockscreen', phone, show: (_) => const _LockScreen());
-  picture('phone-12-problem', phone, scenario: Scenario.brokenSource);
+  picture('phone-2-live-scrolled', phone, scroll: 760);
+  picture('phone-3-live-changes', phone, scroll: 1500);
+  picture('phone-4-stats-daily', phone, page: 1);
+  picture('phone-5-stats-weekly', phone, page: 1, weekly: true);
+  picture('phone-6-stats-all', phone, page: 1, scroll: 1500);
+  picture('phone-7-money', phone, page: 2);
+  picture('phone-8-days', phone, page: 3);
+  picture('phone-9-coming-back', phone, page: 6);
+  picture('phone-10-stability', phone, page: 8);
+  picture('phone-11-settings', phone, page: 9, scroll: 620);
+  picture('phone-12-problem', phone, scenario: Scenario.problem);
+  picture('phone-13-live-cream', phone, mode: ThemeMode.light);
+  picture('phone-14-detail', phone, page: 1, tap: 'Average playtime');
+  picture('phone-15-sale-lockscreen', phone, show: (_) => const _LockScreen());
 
   picture('pc-1-live', pc);
-  picture('pc-2-days', pc, page: 1);
+  picture('pc-2-stats', pc, page: 1);
   picture('pc-3-money', pc, page: 2);
-  picture('pc-4-funnel', pc, page: 3);
-  picture('pc-5-test-finished', pc, page: 4, scenario: Scenario.testDone);
-  picture('pc-6-coming-back', pc, page: 5);
-  picture('pc-7-settings', pc, page: 8);
-  picture('pc-9-players', pc, page: 6);
-  picture('pc-10-health', pc, page: 7);
-  picture('pc-8-live-cream', pc, mode: ThemeMode.light);
+  picture('pc-4-days', pc, page: 3);
+  picture('pc-5-funnel', pc, page: 4);
+  picture('pc-6-test-finished', pc, page: 5, scenario: Scenario.testDone);
+  picture('pc-7-coming-back', pc, page: 6);
+  picture('pc-8-players', pc, page: 7);
+  picture('pc-9-stability', pc, page: 8);
+  picture('pc-10-settings', pc, page: 9);
+  picture('pc-11-live-cream', pc, mode: ThemeMode.light);
 }
 
 /// A drawing of how the notification will look. Android draws the real one,
